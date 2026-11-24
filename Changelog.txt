@@ -12,6 +12,7 @@ PayPal Express: If a guest account with the email of the PayPal account exists, 
 Redirect payments: The success URL contains a one-time token, the delivery address check uses the value stored in the session.
 API log: The access key, bank and card data are shortened before they are logged.
 Removed the unused file fcCheckChecksum.php and the checksum section of the configuration export.
+Removed the unused file version.php, the module version is shown in the admin area.
 
 Bug Fixes
 

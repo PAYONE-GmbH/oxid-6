@@ -875,6 +875,26 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
     }
 
     /**
+     * Testing fcpoGetAmazonConfirmErrorUrl contains the session token for the logoff
+     */
+    public function testFcpoGetAmazonConfirmErrorUrl()
+    {
+        $oMockLang = $this->getMock('oxLang', array('translateString'));
+        $oMockLang->expects($this->any())->method('translateString')->will($this->returnValue('someMessage'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
+
+        $oTestObject = $this->getMock('fcPayOneViewConf', array('getSessionChallengeToken'));
+        $oTestObject->expects($this->any())->method('getSessionChallengeToken')->will($this->returnValue('someToken'));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $sUrl = $oTestObject->fcpoGetAmazonConfirmErrorUrl();
+
+        $this->assertStringContainsString('index.php?cl=basket&fcpoerror=someMessage&fcpoamzaction=logoff&stoken=someToken', $sUrl);
+    }
+
+    /**
      * Testing fcpoGetForwardToken depends on the status message
      */
     public function testFcpoGetForwardToken()

@@ -786,7 +786,7 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
 
         $sTranslation = $oLang->translateString('FCPO_PAY_ERROR_REDIRECT', null, false);
         $sPaymentErrorTextParam =  "&fcpoerror=".urlencode($sTranslation);
-        $sErrorUrl = $sShopUrl.$sPaymentErrorTextParam."&fcpoamzaction=logoff";
+        $sErrorUrl = $sShopUrl.$sPaymentErrorTextParam."&fcpoamzaction=logoff&stoken=".$this->getSessionChallengeToken();
 
         return $sErrorUrl;
     }

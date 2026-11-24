@@ -365,17 +365,6 @@ class fcpohelper extends oxBase
 
     /**
      * Method returns current module version
-     * 
-     * @param  void
-     * @return string
-     */
-    public static function fcpoGetStaticModuleVersion()
-    {
-       return '1.0.1';
-    }
-
-    /**
-     * Method returns current module version
      *
      * @param  void
      * @return string

@@ -81,6 +81,18 @@ class fcpayone_ajax extends oxBase
     }
 
     /**
+     * Checks the session token (stoken) sent with the ajax call
+     *
+     * @return bool
+     */
+    public function fcpoIsSessionTokenValid()
+    {
+        $oSession = $this->_oFcpoHelper->fcpoGetSession();
+
+        return (bool) $oSession->checkSessionChallenge();
+    }
+
+    /**
      *
      *
      * @param $sPaymentId
@@ -104,11 +116,6 @@ class fcpayone_ajax extends oxBase
      */
     public function fcpoTriggerKlarnaSessionStart($sPaymentId, $sParamsJson)
     {
-        $oSession = $this->_oFcpoHelper->fcpoGetSession();
-        if (!$oSession->checkSessionChallenge()) {
-            return header("HTTP/1.0 403 Forbidden");
-        }
-
         $this->_fcpoUpdateUser($sParamsJson);
         $oRequest = $this->_oFcpoHelper->getFactoryObject('fcporequest');
         $aResponse = $oRequest->sendRequestKlarnaStartSession($sPaymentId);
@@ -559,7 +566,6 @@ class fcpayone_ajax extends oxBase
         /** @var  \OxidEsales\Eshop\Core\Config $oConfig */
         $oConfig = $this->_oFcpoHelper->fcpoGetConfig();
 
-        $certDir =  $oViewConfig->fcpoGetCertDirPath();
         $shopFQDN = $_SERVER['SERVER_NAME'];
         $validationUrl = isset($aParams['validationUrl']) ? $aParams['validationUrl'] : '';
 
@@ -602,8 +608,8 @@ class fcpayone_ajax extends oxBase
             $httpClient->setUrl($validationUrl);
             $httpClient->setMethod('POST');
             $httpClient->setOption('CURLOPT_PROTOCOLS', CURLPROTO_HTTPS);
-            $httpClient->setOption('CURLOPT_SSLCERT', $certDir . $certificateFileName);
-            $httpClient->setOption('CURLOPT_SSLKEY', $certDir . $keyFileName);
+            $httpClient->setOption('CURLOPT_SSLCERT', $oViewConfig->fcpoGetDataFilePath('cert', $certificateFileName));
+            $httpClient->setOption('CURLOPT_SSLKEY', $oViewConfig->fcpoGetDataFilePath('cert', $keyFileName));
             $httpClient->setOption('CURLOPT_SSLKEYPASSWD', $keyPassword);
             $httpClient->setOption('CURLOPT_POSTFIELDS', json_encode($payload));
             $httpResponse = $httpClient->execute();
@@ -1014,6 +1020,13 @@ class fcpayone_ajax extends oxBase
 
 if ($sPaymentId) {
     $oPayoneAjax = new fcpayone_ajax();
+
+    // all actions are only accepted with the session token of the shop page
+    if (!$oPayoneAjax->fcpoIsSessionTokenValid()) {
+        header("HTTP/1.0 403 Forbidden");
+        exit;
+    }
+
     if ($sAction == 'precheck') {
         $sResult =  $oPayoneAjax->fcpoTriggerPrecheck($sPaymentId, $sParamsJson);
         if ($sResult == 'SUCCESS') {

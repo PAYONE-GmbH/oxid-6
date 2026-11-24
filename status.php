@@ -321,9 +321,9 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
      */
     protected function _directRedirect($sStatusmessageId)
     {
-        $sKey = $this->_getPostedKey();
+        $oViewConf = oxNew('oxViewConfig');
         $sParams = '';
-        $sParams .= $this->_addParam('key', $sKey);
+        $sParams .= $this->_addParam('token', $oViewConf->fcpoGetForwardToken($sStatusmessageId));
         $sParams .= $this->_addParam('statusmessageid', $sStatusmessageId);
 
         $oConfig = $this->getConfig();
@@ -423,6 +423,7 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
     {
         try {
             $this->_isKeyValid();
+            $this->_isOrderOfKeyShop();
             $sStatusmessageId = $this->log();
             $this->_allowDebit();
             $this->_handleAppointed();
@@ -435,6 +436,25 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
             echo "Error occured! Please check logfile for details.";
             $this->_logException($e->getMessage());
             return;
+        }
+    }
+
+    /**
+     * Checks that the order of the posted txid belongs to a shop of the posted key
+     *
+     * @param void
+     * @return void
+     * @throws Exception
+     */
+    protected function _isOrderOfKeyShop()
+    {
+        if (defined('STDIN')) {
+            return;
+        }
+
+        $oOrder = $this->_getOrder();
+        if ($oOrder->getId() && !in_array((string) $oOrder->oxorder__oxshopid->value, $this->_aKeyShopIds, true)) {
+            throw new Exception('Order of txid ' . $this->fcGetPostParam('txid') . ' does not belong to the shop of the key!');
         }
     }
 

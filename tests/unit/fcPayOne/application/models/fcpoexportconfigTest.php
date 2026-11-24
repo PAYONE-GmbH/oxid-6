@@ -147,67 +147,6 @@ class Unit_fcPayOne_Application_Models_fcpoexportconfig extends OxidTestCaseComp
     }
 
     /**
-     * Tests _getChecksumErrors returning result is valid
-     *
-     * @param  void
-     * @return void
-     */
-    public function test__getChecksumErrors_Valid() 
-    {
-        $oTestObject = $this->getMock('fcpoconfigexport', array('_fcpoGetCheckSumResult'));
-        $oTestObject->method('_fcpoGetCheckSumResult')->will($this->returnValue('correct'));
-
-        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoCheckClassExists')->will($this->returnValue(true));
-
-        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-        $this->assertFalse($this->invokeMethod($oTestObject, '_getChecksumErrors'));
-    }
-
-    /**
-     * Tests _getChecksumErrors returning result is invalid
-     *
-     * @param  void
-     * @return void
-     */
-    public function test__getChecksumErrors_Invalid() 
-    {
-        $aResponse = array('unittests are fun', 'next message with some content');
-        $sResponse = json_encode($aResponse);
-        $oTestObject = $this->getMock('fcpoconfigexport', array('_fcpoGetCheckSumResult'));
-        $oTestObject->method('_fcpoGetCheckSumResult')->will($this->returnValue($sResponse));
-
-        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoCheckClassExists')->will($this->returnValue(true));
-
-        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-        $this->assertEquals($aResponse, $this->invokeMethod($oTestObject, '_getChecksumErrors'));
-    }
-
-    /**
-     * Tests _getChecksumErrors if class not exists
-     *
-     * @param  void
-     * @return void
-     */
-    public function test__getChecksumErrors_ClassNotExists() 
-    {
-        $aResponse = array('unittests are fun', 'next message with some content');
-        $sResponse = json_encode($aResponse);
-        $oTestObject = $this->getMock('fcpoconfigexport', array('_fcpoGetCheckSumResult'));
-        $oTestObject->method('_fcpoGetCheckSumResult')->will($this->returnValue($sResponse));
-
-        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoCheckClassExists')->will($this->returnValue(false));
-
-        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-        $this->assertEquals(null, $this->invokeMethod($oTestObject, '_getChecksumErrors'));
-    }
-
-    /**
      * Testing fcpoGetConfigXml for coverage
      */
     public function test_fcpoGetConfigXml_Coverage() 
@@ -222,7 +161,6 @@ class Unit_fcPayOne_Application_Models_fcpoexportconfig extends OxidTestCaseComp
             '_fcpoGetShopXmlClearingTypes',
             '_fcpoGetShopXmlProtect',
             '_fcpoGetShopXmlMisc',
-            '_fcpoGetShopXmlChecksums',
                 )
         );
         $oTestObject->expects($this->any())->method('_fcpoGetShopXmlGeneric')->will($this->returnValue(''));
@@ -231,7 +169,6 @@ class Unit_fcPayOne_Application_Models_fcpoexportconfig extends OxidTestCaseComp
         $oTestObject->expects($this->any())->method('_fcpoGetShopXmlClearingTypes')->will($this->returnValue(''));
         $oTestObject->expects($this->any())->method('_fcpoGetShopXmlProtect')->will($this->returnValue(''));
         $oTestObject->expects($this->any())->method('_fcpoGetShopXmlMisc')->will($this->returnValue(''));
-        $oTestObject->expects($this->any())->method('_fcpoGetShopXmlChecksums')->will($this->returnValue(''));
 
         $aShopConfVars['someIndex'] = 'someValue';
         $aShopConfigs = array($aShopConfVars);
@@ -357,36 +294,6 @@ class Unit_fcPayOne_Application_Models_fcpoexportconfig extends OxidTestCaseComp
         $aResponse = $aExpect = $this->invokeMethod($oTestObject, '_fcpoGetShopXmlMisc');
         $this->assertEquals($aExpect, $aResponse);
         $this->_fcpoTruncateTable('fcpostatusforwarding');
-    }
-
-    /**
-     * Testing _fcpoGetShopXmlChecksums for coverage
-     *
-     * @param  void
-     * @return void
-     */
-    public function test__fcpoGetShopXmlChecksums_Coverage() 
-    {
-        $aTestSetups = array(
-            array('return_getChecksumErrors' => false, 'returnfcpoIniGet' => 0, 'returnfcpoFunctionExists' => false),
-            array('return_getChecksumErrors' => array('someError'), 'returnfcpoIniGet' => 1, 'returnfcpoFunctionExists' => false),
-            array('return_getChecksumErrors' => array('someError'), 'returnfcpoIniGet' => 1, 'returnfcpoFunctionExists' => true),
-            array('return_getChecksumErrors' => false, 'returnfcpoIniGet' => 1, 'returnfcpoFunctionExists' => true),
-        );
-
-        foreach ($aTestSetups as $aTestSetup) {
-            $oTestObject = $this->getMock('fcpoconfigexport', array('_getChecksumErrors'));
-            $oTestObject->method('_getChecksumErrors')->will($this->returnValue($aTestSetup['return_getChecksumErrors']));
-
-            $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-            $oHelper->expects($this->any())->method('fcpoIniGet')->will($this->returnValue($aTestSetup['returnfcpoIniGet']));
-            $oHelper->expects($this->any())->method('fcpoFunctionExists')->will($this->returnValue($aTestSetup['returnfcpoFunctionExists']));
-
-            $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-            $aResponse = $aExpect = $this->invokeMethod($oTestObject, '_fcpoGetShopXmlChecksums');
-            $this->assertEquals($aExpect, $aResponse);
-        }
     }
 
     /**

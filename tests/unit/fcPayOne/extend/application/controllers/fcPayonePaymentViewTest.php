@@ -3626,4 +3626,105 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOnePaymentView extends O
         UtilsObject::resetClassInstances();
         fcpopaymenthelper::destroyInstance();
     }
+
+    /**
+     * Returns payment view whose removed payments are collected in the given array
+     *
+     * @param array $aConfig
+     * @param array &$aRemoved
+     * @return fcPayOnePaymentView
+     */
+    protected function _getPortalRemovalTestObject($aConfig, &$aRemoved)
+    {
+        $oMockConfig = $this->getMock('oxConfig', array('getConfigParam'));
+        $oMockConfig
+            ->expects($this->any())
+            ->method('getConfigParam')
+            ->will($this->returnCallback(function ($sName) use ($aConfig) {
+                return isset($aConfig[$sName]) ? $aConfig[$sName] : null;
+            }));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValue(null));
+
+        $oUser = oxNew('oxUser');
+        $oUser->oxuser__oxcompany = new oxField('');
+
+        $oTestObject = $this->getMock('fcPayOnePaymentView', array('getUser', '_fcpoRemovePaymentFromFrontend'));
+        $oTestObject->expects($this->any())->method('getUser')->will($this->returnValue($oUser));
+        $oTestObject
+            ->expects($this->any())
+            ->method('_fcpoRemovePaymentFromFrontend')
+            ->will($this->returnCallback(function ($sPaymentId) use (&$aRemoved) {
+                $aRemoved[] = $sPaymentId;
+            }));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Data provider for test__fcpoCheckBNPLRemoval_Portal
+     *
+     * @return array
+     */
+    public function provideBNPLPortalConfigs()
+    {
+        $aBNPLPayments = array('fcpopl_secinvoice', 'fcpopl_secinstallment', 'fcpopl_secdebitnote');
+
+        return array(
+            'portal configured' => array(array('sFCPOPLPortalId' => '123', 'sFCPOPLPortalKey' => 'someKey'), array()),
+            'portal id missing' => array(array('sFCPOPLPortalKey' => 'someKey'), $aBNPLPayments),
+            'portal key missing' => array(array('sFCPOPLPortalId' => '123'), $aBNPLPayments),
+        );
+    }
+
+    /**
+     * Testing _fcpoCheckBNPLRemoval removes the BNPL payments without their PAYONE portal
+     *
+     * @dataProvider provideBNPLPortalConfigs
+     * @param array $aConfig
+     * @param array $aExpectedRemoved
+     */
+    public function test__fcpoCheckBNPLRemoval_Portal($aConfig, $aExpectedRemoved)
+    {
+        $aRemoved = array();
+        $oTestObject = $this->_getPortalRemovalTestObject($aConfig, $aRemoved);
+
+        $this->invokeMethod($oTestObject, '_fcpoCheckBNPLRemoval');
+
+        $this->assertEquals($aExpectedRemoved, $aRemoved);
+    }
+
+    /**
+     * Data provider for test__fcpoCheckSecInvoiceRemoval_Portal
+     *
+     * @return array
+     */
+    public function provideSecInvoicePortalConfigs()
+    {
+        return array(
+            'portal configured' => array(array('sFCPOSecinvoicePortalId' => '123', 'sFCPOSecinvoicePortalKey' => 'someKey'), array()),
+            'portal id missing' => array(array('sFCPOSecinvoicePortalKey' => 'someKey'), array('fcpo_secinvoice')),
+            'portal key missing' => array(array('sFCPOSecinvoicePortalId' => '123'), array('fcpo_secinvoice')),
+        );
+    }
+
+    /**
+     * Testing _fcpoCheckSecInvoiceRemoval removes secure invoice without its PAYONE portal
+     *
+     * @dataProvider provideSecInvoicePortalConfigs
+     * @param array $aConfig
+     * @param array $aExpectedRemoved
+     */
+    public function test__fcpoCheckSecInvoiceRemoval_Portal($aConfig, $aExpectedRemoved)
+    {
+        $aRemoved = array();
+        $oTestObject = $this->_getPortalRemovalTestObject($aConfig, $aRemoved);
+
+        $this->invokeMethod($oTestObject, '_fcpoCheckSecInvoiceRemoval');
+
+        $this->assertEquals($aExpectedRemoved, $aRemoved);
+    }
 }

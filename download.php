@@ -164,7 +164,7 @@ class fcPayOneMandateDownload extends oxUBase
         $sMode = (string) $aResult[2];
         $sPaymentId = (string) $aResult[3];
 
-        $sPath = getShopBasePath().'modules/fc/fcpayone/mandates/'.$sFilename;
+        $sPath = $this->getViewConfig()->fcpoGetDataFilePath('mandates', $sFilename);
 
         if(!file_exists($sPath)) {
             $this->_redownloadMandate($sFilename, $sOrderId, $sMode, $sPaymentId);

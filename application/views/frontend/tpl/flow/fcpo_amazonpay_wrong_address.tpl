@@ -5,7 +5,7 @@
             [{oxmultilang ident="FCPO_AMAZON_NO_SHIPPING_TO_COUNTRY"}]
         </div>
         <hr>
-        <a href="index.php?cl=basket&fcpoamzaction=logoff">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
+        <a href="index.php?cl=basket&fcpoamzaction=logoff&stoken=[{$oViewConf->getSessionChallengeToken()}]">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
     </div>
 </div>
 

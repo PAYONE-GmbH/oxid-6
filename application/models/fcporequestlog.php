@@ -76,7 +76,7 @@ class fcporequestlog extends oxBase
      */
     protected function getArray($sParam) 
     {
-        $aArray     = unserialize($sParam);
+        $aArray     = unserialize($sParam, array('allowed_classes' => false));
         $mReturn    = (is_array($aArray)) ? $aArray : false;
         
         return $mReturn;

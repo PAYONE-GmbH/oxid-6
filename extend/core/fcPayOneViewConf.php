@@ -890,7 +890,93 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
      */
     public function fcpoGetCertDirPath()
     {
-        return $this->getModulePath('fcpayone') . '/cert/';
+        return $this->fcpoGetDataDirPath() . 'cert/';
+    }
+
+    /**
+     * Returns the directory for files of the module which must not be
+     * reachable from the web (outside of the shop source directory)
+     *
+     * @return string
+     */
+    public function fcpoGetDataDirPath()
+    {
+        $oFacts = new \OxidEsales\Facts\Facts();
+
+        return $oFacts->getShopRootPath() . '/var/fcpayone/';
+    }
+
+    /**
+     * Returns the path of a file in a sub directory of the data directory.
+     * Files of older module versions are moved there from the module directory on first access.
+     *
+     * @param string $sDirName  cert or mandates
+     * @param string $sFilename plain filename without path
+     * @return string
+     */
+    public function fcpoGetDataFilePath($sDirName, $sFilename)
+    {
+        $sDir = $this->fcpoGetDataDirPath() . $sDirName . '/';
+        $sPath = $sDir . $sFilename;
+
+        $sOldPath = $this->getModulePath('fcpayone') . '/' . $sDirName . '/' . $sFilename;
+        if (!is_file($sPath) && is_file($sOldPath)) {
+            $this->fcpoCreateDataDir($sDir);
+            rename($sOldPath, $sPath);
+            chmod($sPath, 0600);
+        }
+
+        return $sPath;
+    }
+
+    /**
+     * Returns the token for calling statusforward.php for the given status message
+     * from the shop itself (status.php and the transaction log in admin)
+     *
+     * @param string $sStatusmessageId
+     * @return string
+     */
+    public function fcpoGetForwardToken($sStatusmessageId)
+    {
+        return hash_hmac('sha256', 'statusforward:' . $sStatusmessageId, $this->fcpoGetSecret());
+    }
+
+    /**
+     * Creates the given data directory if it does not exist yet
+     *
+     * @param string $sDir
+     * @return void
+     */
+    public function fcpoCreateDataDir($sDir)
+    {
+        if (!is_dir($sDir)) {
+            mkdir($sDir, 0700, true);
+        }
+    }
+
+    /**
+     * Returns the secret of this shop installation, used to sign data stored by the module.
+     * It is created on first use.
+     *
+     * @return string
+     */
+    public function fcpoGetSecret()
+    {
+        $sDir = $this->fcpoGetDataDirPath();
+        $sFile = $sDir . 'secret';
+
+        if (!is_file($sFile)) {
+            $this->fcpoCreateDataDir($sDir);
+            // mode x only creates the file if it does not exist, so parallel requests keep the same secret
+            $oFile = @fopen($sFile, 'x');
+            if ($oFile) {
+                fwrite($oFile, bin2hex(random_bytes(32)));
+                fclose($oFile);
+                chmod($sFile, 0600);
+            }
+        }
+
+        return trim((string) file_get_contents($sFile));
     }
 
     /**
@@ -907,7 +993,7 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
             return false;
         }
 
-        return is_file($this->fcpoGetCertDirPath() . $certificateFilename);
+        return is_file($this->fcpoGetDataFilePath('cert', $certificateFilename));
     }
 
     /**

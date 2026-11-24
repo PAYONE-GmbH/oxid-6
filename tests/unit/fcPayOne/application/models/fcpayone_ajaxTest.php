@@ -657,35 +657,46 @@ class Unit_fcPayOne_Application_Models_fcpayone_ajax extends OxidTestCase
     }
 
     /**
-     * Testing fcpoTriggerKlarnaSessionStart does not send a request without valid session token
+     * Data provider for test_fcpoIsSessionTokenValid
+     *
+     * @return array
      */
-    public function test_fcpoTriggerKlarnaSessionStart_SessionTokenNotValid()
+    public function provideSessionTokenChecks()
     {
-        $oTestObject = $this->getMock('fcpayone_ajax', array('_fcpoUpdateUser'));
-        $oTestObject->expects($this->never())->method('_fcpoUpdateUser');
-
-        $oMockSession = $this->getMock('oxSession', array('checkSessionChallenge'));
-        $oMockSession->expects($this->any())->method('checkSessionChallenge')->will($this->returnValue(false));
-
-        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
-        $oHelper->expects($this->never())->method('getFactoryObject');
-        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-        // header() can not be sent in CLI after output has started
-        @$oTestObject->fcpoTriggerKlarnaSessionStart('fcpoklarna_invoice', '{}');
+        return array(
+            'valid' => array(true, true),
+            'not valid' => array(false, false),
+        );
     }
 
     /**
-     * Testing fcpoTriggerKlarnaSessionStart sends the request with valid session token
+     * Testing fcpoIsSessionTokenValid passes the result of the session check
+     *
+     * @dataProvider provideSessionTokenChecks
+     * @param bool $blSessionCheck
+     * @param bool $blExpected
      */
-    public function test_fcpoTriggerKlarnaSessionStart_SessionTokenValid()
+    public function test_fcpoIsSessionTokenValid($blSessionCheck, $blExpected)
+    {
+        $oTestObject = oxNew('fcpayone_ajax');
+
+        $oMockSession = $this->getMock('oxSession', array('checkSessionChallenge'));
+        $oMockSession->expects($this->once())->method('checkSessionChallenge')->will($this->returnValue($blSessionCheck));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertSame($blExpected, $oTestObject->fcpoIsSessionTokenValid());
+    }
+
+    /**
+     * Testing fcpoTriggerKlarnaSessionStart sends the request and returns the widget
+     */
+    public function test_fcpoTriggerKlarnaSessionStart_WidgetReturned()
     {
         $oTestObject = $this->getMock('fcpayone_ajax', array('_fcpoUpdateUser', '_fcpoSetKlarnaSessionParams'));
         $oTestObject->expects($this->once())->method('_fcpoUpdateUser');
-
-        $oMockSession = $this->getMock('oxSession', array('checkSessionChallenge'));
-        $oMockSession->expects($this->any())->method('checkSessionChallenge')->will($this->returnValue(true));
 
         $oMockRequest = $this->getMock('fcporequest', array('sendRequestKlarnaStartSession'));
         $oMockRequest
@@ -697,7 +708,6 @@ class Unit_fcPayOne_Application_Models_fcpayone_ajax extends OxidTestCase
         $oMockParamsParser->expects($this->any())->method('fcpoGetKlarnaWidgetJS')->will($this->returnValue('someWidgetJs'));
 
         $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
         $oHelper
             ->expects($this->any())
             ->method('getFactoryObject')

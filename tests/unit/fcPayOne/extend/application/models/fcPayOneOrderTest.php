@@ -2630,4 +2630,157 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
         $this->assertEquals(true, $oTestObject->_fcpoGetAppointedError());
     }
 
+    /**
+     * Data provider for test__fcpoCheckRefNr_Token
+     *
+     * @return array
+     */
+    public function provideReturnParams()
+    {
+        return array(
+            'matching' => array('123', 'someSuccessToken', 'someSuccessToken', ''),
+            'other token' => array('123', 'someSuccessToken', 'otherSuccessToken', 'someTranslatedString'),
+            'no token in session' => array('123', null, '', 'someTranslatedString'),
+            'no token in request' => array('123', 'someSuccessToken', null, 'someTranslatedString'),
+            'other refnr' => array('0123', 'someSuccessToken', 'someSuccessToken', 'someTranslatedString'),
+        );
+    }
+
+    /**
+     * Testing _fcpoCheckRefNr accepts the return only with reference number and token of the session
+     *
+     * @dataProvider provideReturnParams
+     * @param string $sRequestRefNr
+     * @param string|null $sSessionToken
+     * @param string|null $sRequestToken
+     * @param string $sExpected
+     */
+    public function test__fcpoCheckRefNr_Token($sRequestRefNr, $sSessionToken, $sRequestToken, $sExpected)
+    {
+        $oMockRequest = $this->getMock('fcporequest', array('getRefNr'));
+        $oMockRequest->expects($this->any())->method('getRefNr')->will($this->returnValue(123));
+
+        $oMockLang = $this->getMock('oxLang', array('translateString'));
+        $oMockLang->expects($this->any())->method('translateString')->will($this->returnValue('someTranslatedString'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('getFactoryObject')->will($this->returnValue($oMockRequest));
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetSessionVariable')
+            ->will($this->returnValueMap(array(array('fcpoSuccessToken', $sSessionToken))));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValueMap(array(
+                array('refnr', $sRequestRefNr),
+                array('fcpotoken', $sRequestToken),
+            )));
+        $oHelper
+            ->expects($this->atLeastOnce())
+            ->method('fcpoDeleteSessionVariable')
+            ->with($this->logicalOr('fcpoSuccessToken', 'fcpoRefNr'));
+
+        $oTestObject = oxNew('fcPayOneOrder');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals($sExpected, $this->invokeMethod($oTestObject, '_fcpoCheckRefNr'));
+    }
+
+    /**
+     * Testing _fcpoCheckUserAgent stores the new user agent after a valid remote access token
+     */
+    public function test__fcpoCheckUserAgent_AgentStored()
+    {
+        $oTestObject = $this->getMock('fcPayOneOrder', array('_fcGetCurrentVersion', '_fcpoValidateToken'));
+        $oTestObject->expects($this->any())->method('_fcGetCurrentVersion')->will($this->returnValue(4700));
+        $oTestObject->expects($this->any())->method('_fcpoValidateToken')->will($this->returnValue(true));
+
+        $oMockUtilsServer = $this->getMock('oxUtilsServer', array('getServerVar'));
+        $oMockUtilsServer->expects($this->any())->method('getServerVar')->will($this->returnValue('someNewAgent'));
+
+        $oMockSession = $this->getMock('oxSession', array('getRemoteAccessToken'));
+        $oMockSession->expects($this->any())->method('getRemoteAccessToken')->will($this->returnValue('someToken'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetUtilsServer')->will($this->returnValue($oMockUtilsServer));
+        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValue('someOldAgent'));
+        $oHelper->expects($this->any())->method('fcpoGetRequestParameter')->will($this->returnValue('someToken'));
+        $oHelper->expects($this->once())->method('fcpoSetSessionVariable')->with('sessionagent', 'someNewAgent');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->invokeMethod($oTestObject, '_fcpoCheckUserAgent');
+    }
+
+    /**
+     * Returns order with mocked database returning the given shadow basket
+     *
+     * @param string $sStoredBasket
+     * @return fcPayOneOrder
+     */
+    protected function _getShadowBasketTestObject($sStoredBasket)
+    {
+        $oMockDb = $this->getMock('oxDb', array('GetOne', 'quote'));
+        $oMockDb->expects($this->any())->method('quote')->will($this->returnValue("'someSessionId'"));
+        $oMockDb->expects($this->any())->method('GetOne')->will($this->returnValue($sStoredBasket));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetDb')->will($this->returnValue($oMockDb));
+
+        $oTestObject = $this->getMock('fcPayOneOrder', array('_fcpoGetShadowBasketSignature'));
+        $oTestObject
+            ->expects($this->any())
+            ->method('_fcpoGetShadowBasketSignature')
+            ->will($this->returnCallback(function ($sSerializedBasket) {
+                return hash_hmac('sha256', $sSerializedBasket, 'someSecret');
+            }));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing fcpoGetShadowBasket restores a basket with valid signature
+     */
+    public function test_fcpoGetShadowBasket_ValidSignature()
+    {
+        $oBasket = oxNew('oxBasket');
+        $sSerializedBasket = base64_encode(serialize($oBasket));
+        $sStoredBasket = hash_hmac('sha256', $sSerializedBasket, 'someSecret') . ':' . $sSerializedBasket;
+
+        $oTestObject = $this->_getShadowBasketTestObject($sStoredBasket);
+
+        $this->assertInstanceOf(get_class($oBasket), $oTestObject->fcpoGetShadowBasket());
+    }
+
+    /**
+     * Data provider for test_fcpoGetShadowBasket_NotRestored
+     *
+     * @return array
+     */
+    public function provideStoredBasketsNotRestored()
+    {
+        $sSerializedBasket = base64_encode(serialize(array('someValue')));
+
+        return array(
+            'other signature' => array(hash_hmac('sha256', $sSerializedBasket, 'otherSecret') . ':' . $sSerializedBasket),
+            'without signature' => array($sSerializedBasket),
+            'empty' => array(''),
+        );
+    }
+
+    /**
+     * Testing fcpoGetShadowBasket does not restore baskets which were not stored by the module
+     *
+     * @dataProvider provideStoredBasketsNotRestored
+     * @param string $sStoredBasket
+     */
+    public function test_fcpoGetShadowBasket_NotRestored($sStoredBasket)
+    {
+        $oTestObject = $this->_getShadowBasketTestObject($sStoredBasket);
+
+        $this->assertFalse($oTestObject->fcpoGetShadowBasket());
+    }
 }

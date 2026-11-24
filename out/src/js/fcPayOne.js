@@ -682,10 +682,10 @@ $('#fcpo_klarna_combined_agreed, #klarna_payment_selector').change(
                 dataType: 'text',
                 data: {
                     paymentid: payment_id,
+                    stoken: payoneAjaxStoken,
                     action: "start_session",
                     params: formParams,
-                    birthday: birthday,
-                    stoken: (typeof(oForm['stoken']) !== 'undefined') ? oForm['stoken'].value : ''
+                    birthday: birthday
                 },
                 success: function(Response) {
                     var klarnaWidgetCombinedContainer = $('[id="klarna_widget_combined_container"]');
@@ -715,6 +715,7 @@ function fcpoStartPayPalExpress() {
         type: 'POST',
         data: {
             paymentid: 'fcpopaypalv2_express',
+            stoken: payoneAjaxStoken,
             action: "start_paypal_express",
             params: "{}"
         }
@@ -741,6 +742,7 @@ function fcpoPayWithApplePay(amount, country, currency, networks, checkoutForm) 
             type: 'POST',
             data: {
                 paymentid: 'fcpo_apple_pay',
+                stoken: payoneAjaxStoken,
                 action: "fcpoapl_create_session",
                 params: JSON.stringify({"validationUrl": validationUrl})
             },
@@ -768,6 +770,7 @@ function fcpoPayWithApplePay(amount, country, currency, networks, checkoutForm) 
             type: 'POST',
             data: {
                 paymentid: 'fcpo_apple_pay',
+                stoken: payoneAjaxStoken,
                 action: "fcpoapl_payment",
                 params: JSON.stringify({"token": token})
             },
@@ -820,6 +823,7 @@ function fcpoAplCheckDevice() {
         type: 'POST',
         data: {
             paymentid: 'fcpo_apple_pay',
+            stoken: payoneAjaxStoken,
             action: 'fcpoapl_register_device',
             params: JSON.stringify({"allowed": allowedDevice})
         },
@@ -846,6 +850,7 @@ function fcpoGetAplOrderInfo (placeOrderButtonForm) {
         type: 'POST',
         data: {
             paymentid: 'fcpo_apple_pay',
+            stoken: payoneAjaxStoken,
             action: 'fcpoapl_get_order_info',
             params: '{}'
         },
@@ -915,6 +920,7 @@ function fcpoRatepayRateCalculatorAction(sMode, sPaymentMethodId, iMonth) {
         type: 'POST',
         data: {
             paymentid: sPaymentMethodId,
+            stoken: payoneAjaxStoken,
             action: 'fcporp_calculation',
             params: sFormParams
         },
@@ -1078,7 +1084,7 @@ if (fcpoPayolutionInstallmentCheckAvailability.length > 0) {
                     method: 'POST',
                     type: 'POST',
                     dataType: 'text',
-                    data: {paymentid: "fcpopo_installment", action: "precheck", params: formParams},
+                    data: {paymentid: "fcpopo_installment", action: "precheck", params: formParams, stoken: payoneAjaxStoken},
                     success: function (Response) {
                         if ($('[id="payolution_installment_calculation_selection"]').length > 0) {
                             $('[id="payolution_installment_calculation_selection"]')[0].innerHTML = Response;
@@ -1156,7 +1162,7 @@ function fcpoGetPaySafeFraudSnippet(inputCheckId, containerId) {
         method: 'POST',
         type: 'POST',
         dataType: 'text',
-        data: { paymentid: "fcpopo_group", action: "getpaysafefraudsnippet"},
+        data: { paymentid: "fcpopo_group", action: "getpaysafefraudsnippet", stoken: payoneAjaxStoken},
         success: function(Response) {
             $(containerId).html(Response);
         }

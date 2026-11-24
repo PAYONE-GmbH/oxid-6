@@ -309,7 +309,7 @@ class fcPayOneOrder extends fcPayOneOrder_parent
             $sToken = $oSession->getRemoteAccessToken(false);
             $blValid = $this->_fcpoValidateToken($sInputToken, $sToken);
             if ($blValid === true) {
-                $this->_oFcpoHelper->fcpoGetSessionVariable("sessionagent", $oUtils->getServerVar('HTTP_USER_AGENT'));
+                $this->_oFcpoHelper->fcpoSetSessionVariable("sessionagent", $oUtils->getServerVar('HTTP_USER_AGENT'));
             }
         }
     }
@@ -359,6 +359,23 @@ class fcPayOneOrder extends fcPayOneOrder_parent
             }
         }
         return $this->_blIsRedirectAfterSave;
+    }
+
+    /**
+     * On the return from a payment provider the delivery address hash is not part of the
+     * success url (length limit), it is taken from session instead
+     *
+     * @param \OxidEsales\Eshop\Application\Model\User $oUser
+     * @return int
+     */
+    public function validateDeliveryAddress($oUser)
+    {
+        $sRequestMD5 = $this->_oFcpoHelper->fcpoGetRequestParameter('sDeliveryAddressMD5');
+        if ($this->_isRedirectAfterSave() && empty($sRequestMD5)) {
+            $_GET['sDeliveryAddressMD5'] = (string) $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoDeliveryAddressMD5');
+        }
+
+        return parent::validateDeliveryAddress($oUser);
     }
 
     /**
@@ -928,17 +945,32 @@ class fcPayOneOrder extends fcPayOneOrder_parent
             LIMIT 1
         ";
 
-        $sSerializedShadowBasket = $oDb->GetOne($sQuery);
+        $sStoredShadowBasket = (string) $oDb->GetOne($sQuery);
 
-        if (!empty($sSerializedShadowBasket)) {
+        // stored as <signature>:<serialized basket>, only baskets written by the module itself are restored
+        $aParts = explode(':', $sStoredShadowBasket, 2);
+        if (count($aParts) === 2 && hash_equals($this->_fcpoGetShadowBasketSignature($aParts[1]), $aParts[0])) {
             try {
-                $oShadowBasket = unserialize(base64_decode($sSerializedShadowBasket), ['allowed_classes' => true]);
+                $oShadowBasket = unserialize(base64_decode($aParts[1]), ['allowed_classes' => true]);
             } catch (Exception $oEx) {
                 $oShadowBasket = false;
             }
         }
 
         return $oShadowBasket;
+    }
+
+    /**
+     * Returns the signature of a serialized shadow basket
+     *
+     * @param string $sSerializedBasket
+     * @return string
+     */
+    protected function _fcpoGetShadowBasketSignature($sSerializedBasket)
+    {
+        $oViewConf = oxNew('oxViewConfig');
+
+        return hash_hmac('sha256', $sSerializedBasket, $oViewConf->fcpoGetSecret());
     }
 
     /**
@@ -1138,10 +1170,21 @@ class fcPayOneOrder extends fcPayOneOrder_parent
     protected function _fcpoCheckRefNr() 
     {
         $oPORequest = $this->_oFcpoHelper->getFactoryObject('fcporequest');
-        $sSessRefNr = $oPORequest->getRefNr(false, true);
-        $sRequestRefNr = $this->_oFcpoHelper->fcpoGetRequestParameter('refnr');
+        $sSessRefNr = (string) $oPORequest->getRefNr(false, true);
+        $sRequestRefNr = (string) $this->_oFcpoHelper->fcpoGetRequestParameter('refnr');
 
-        $blValid = ($sRequestRefNr == $sSessRefNr);
+        $sSessToken = (string) $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoSuccessToken');
+        $sRequestToken = (string) $this->_oFcpoHelper->fcpoGetRequestParameter('fcpotoken');
+
+        $blValid = (
+            $sSessRefNr !== '' &&
+            $sRequestRefNr === $sSessRefNr &&
+            $sSessToken !== '' &&
+            hash_equals($sSessToken, $sRequestToken)
+        );
+
+        // the token is only valid for one return
+        $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoSuccessToken');
 
         if ($blValid) return '';
 
@@ -1821,6 +1864,9 @@ class fcPayOneOrder extends fcPayOneOrder_parent
         $sSessionId = $oSession->getId();
         $oDb = $this->_oFcpoHelper->fcpoGetDb();
 
+        $sSerializedBasket = base64_encode(serialize($oBasket));
+        $sStoredBasket = $this->_fcpoGetShadowBasketSignature($sSerializedBasket) . ':' . $sSerializedBasket;
+
         $sQuery = "
             REPLACE INTO fcposhadowbasket
             (
@@ -1834,7 +1880,7 @@ class fcPayOneOrder extends fcPayOneOrder_parent
             (
               ".$oDb->quote($sSessionId).",
               NULL,
-              '".base64_encode(serialize($oBasket))."',
+              ".$oDb->quote($sStoredBasket).",
               NOW(),
               NULL
             )

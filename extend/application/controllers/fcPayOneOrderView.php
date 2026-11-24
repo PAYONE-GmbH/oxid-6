@@ -317,11 +317,6 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
     {
         $oUser = $this->_oFcpoHelper->getFactoryObject("oxUser");
 
-        $sUserId = $this->_fcpoGetIdByUserName($aResponse['add_paydata[email]']);
-        if ($sUserId) {
-            $oUser->load($sUserId);
-        }
-
         list($sStreet, $sStreetNr) = $this->_fcpoSplitAddress($aResponse['add_paydata[shipping_street]']);
         $sAddInfo = '';
         if(array_key_exists('add_paydata[shipping_addressaddition]', $aResponse)) {
@@ -343,7 +338,8 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $oUser->oxuser__oxcountryid = new oxField($this->_fcpoGetIdByCode($aResponse['add_paydata[shipping_country]']));        
         $oUser->oxuser__oxstateid = new oxField('');
 
-        if ($oUser->save()) {
+        // like the guest checkout of the shop, an existing guest account with this email is replaced and not reused
+        if ($oUser->createUser()) {
             $oUser->addToGroup("oxidnotyetordered");
             $oUser->fcpoUnsetGroups();
         }
@@ -406,11 +402,6 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
 
         $sEmailIdent = 'add_paydata[email]';
 
-        $sUserId = $this->_fcpoGetIdByUserName($aResponse[$sEmailIdent]);
-        if ($sUserId) {
-            $oUser->load($sUserId);
-        }
-
         list($sStreet, $sStreetNr) = $this->_fcpoFetchStreetAndNumber($aResponse);
         $sAddInfo = '';
         if(array_key_exists('add_paydata[shipping_addressaddition]', $aResponse)) {
@@ -437,7 +428,8 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $oUser->oxuser__oxstateid = new oxField('');
         $oUser->oxuser__oxfon = new oxField($sTelephone);
 
-        if ($oUser->save()) {
+        // like the guest checkout of the shop, an existing guest account with this email is replaced and not reused
+        if ($oUser->createUser()) {
             $oUser->addToGroup("oxidnotyetordered");
             $oUser->fcpoUnsetGroups();
         }

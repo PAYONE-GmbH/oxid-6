@@ -102,6 +102,23 @@ class fcporedirecthelper extends fcpobasehelper
     }
 
     /**
+     * Returns the token which is only known by the shop and the payment provider,
+     * the return to the success url is only accepted with this token
+     *
+     * @return string
+     */
+    public function getSuccessToken()
+    {
+        $sToken = $this->getMainHelper()->fcpoGetSessionVariable('fcpoSuccessToken');
+        if (empty($sToken)) {
+            $sToken = bin2hex(random_bytes(16));
+            $this->getMainHelper()->fcpoSetSessionVariable('fcpoSuccessToken', $sToken);
+        }
+
+        return $sToken;
+    }
+
+    /**
      * Returns success URL
      *
      * @param string|false $sRefNr
@@ -131,8 +148,10 @@ class fcporedirecthelper extends fcpobasehelper
             $sDeliveryMD5 = $this->getMainHelper()->fcpoGetRequestParameter('sDeliveryAddressMD5');
         }
         if (!empty($sDeliveryMD5)) {
-            $sAddParams .= '&sDeliveryAddressMD5='.$sDeliveryMD5;
+            // the success url is limited to 255 characters, so the delivery address hash is kept in session
+            $this->getMainHelper()->fcpoSetSessionVariable('fcpoDeliveryAddressMD5', $sDeliveryMD5);
         }
+        $sAddParams .= '&fcpotoken=' . $this->getSuccessToken();
 
         if ($this->getMainHelper()->fcpoGetRequestParameter('oxdownloadableproductsagreement')) {
             $sAddParams .= '&fcdpa=1'; // rewrite for oxdownloadableproductsagreement-param because of length-restriction

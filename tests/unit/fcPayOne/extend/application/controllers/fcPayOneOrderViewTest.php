@@ -982,5 +982,46 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneOrderView extends Oxi
 
         $this->assertEquals('someAddressId', $oTestObject->_fcpoGetExistingPayPalAddressId($aMockResponse));
     }
-   
+
+    /**
+     * Testing _fcpoCreateUserByResponse creates a new guest account and does not load an existing one
+     */
+    public function test__fcpoCreateUserByResponse_NewGuestAccount()
+    {
+        $oTestObject = $this->getMock(
+            'fcPayOneOrderView', array(
+                '_fcpoFetchStreetAndNumber',
+                '_fcpoGetSal',
+                '_fcpoGetIdByCode',
+            )
+        );
+        $oTestObject->expects($this->any())->method('_fcpoFetchStreetAndNumber')->will($this->returnValue(array('someStreet', '1')));
+        $oTestObject->expects($this->any())->method('_fcpoGetSal')->will($this->returnValue('MR'));
+        $oTestObject->expects($this->any())->method('_fcpoGetIdByCode')->will($this->returnValue('someCountryId'));
+
+        $oMockUser = $this->getMock('oxUser', array('load', 'save', 'createUser', 'addToGroup', 'fcpoUnsetGroups'));
+        $oMockUser->expects($this->never())->method('load');
+        $oMockUser->expects($this->never())->method('save');
+        $oMockUser->expects($this->once())->method('createUser')->will($this->returnValue('someNewUserId'));
+        $oMockUser->expects($this->once())->method('addToGroup')->with('oxidnotyetordered');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('getFactoryObject')->will($this->returnValue($oMockUser));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $aResponse = array(
+            'add_paydata[email]' => 'someone@example.com',
+            'add_paydata[shipping_firstname]' => 'someFirstName',
+            'add_paydata[shipping_lastname]' => 'someLastName',
+            'add_paydata[shipping_city]' => 'someCity',
+            'add_paydata[shipping_zip]' => '12345',
+            'add_paydata[shipping_country]' => 'DE',
+        );
+
+        $oUser = $this->invokeMethod($oTestObject, '_fcpoCreateUserByResponse', array($aResponse));
+
+        $this->assertSame($oMockUser, $oUser);
+        $this->assertEquals('someone@example.com', $oUser->oxuser__oxusername->value);
+        $this->assertEquals('someLastName', $oUser->oxuser__oxlname->value);
+    }
 }

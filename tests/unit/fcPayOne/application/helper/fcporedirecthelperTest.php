@@ -62,6 +62,44 @@ class fcporedirecthelperTest extends OxidTestCase
         UtilsObject::resetClassInstances();
     }
 
+    /**
+     * Testing getSuccessUrl adds the token and keeps the delivery address hash in session
+     */
+    public function testGetSuccessUrl_TokenAndDeliveryAddressHash()
+    {
+        $oSession = $this->getMockBuilder(\OxidEsales\Eshop\Core\Session::class)->disableOriginalConstructor()->getMock();
+        $oSession->method('sid')->willReturn('');
+
+        $oConfig = $this->getMockBuilder(\OxidEsales\Eshop\Core\Config::class)->disableOriginalConstructor()->getMock();
+        $oConfig->method('getCurrentShopUrl')->willReturn('shopURL');
+
+        $aSession = array();
+        $oHelper = $this->getMockBuilder(fcpohelper::class)->disableOriginalConstructor()->getMock();
+        $oHelper->method('fcpoGetRequestParameter')->willReturn(null);
+        $oHelper->method('fcpoGetSession')->willReturn($oSession);
+        $oHelper->method('fcpoGetConfig')->willReturn($oConfig);
+        $oHelper->method('fcpoGetSessionVariable')->willReturnCallback(function ($sName) use (&$aSession) {
+            return isset($aSession[$sName]) ? $aSession[$sName] : null;
+        });
+        $oHelper->method('fcpoSetSessionVariable')->willReturnCallback(function ($sName, $mValue) use (&$aSession) {
+            $aSession[$sName] = $mValue;
+        });
+
+        UtilsObject::setClassInstance(fcpohelper::class, $oHelper);
+
+        $oClassToTest = new fcporedirecthelper();
+        $sResult = $oClassToTest->getSuccessUrl('testRefNr', false, 'someStoken', 'someDeliveryHash');
+        $sSecondResult = $oClassToTest->getSuccessUrl('testRefNr', false, 'someStoken', 'someDeliveryHash');
+
+        UtilsObject::resetClassInstances();
+
+        $this->assertEquals(32, strlen($aSession['fcpoSuccessToken']));
+        $this->assertStringContainsString('&fcpotoken=' . $aSession['fcpoSuccessToken'], $sResult);
+        $this->assertEquals($sResult, $sSecondResult);
+        $this->assertStringNotContainsString('someDeliveryHash', $sResult);
+        $this->assertEquals('someDeliveryHash', $aSession['fcpoDeliveryAddressMD5']);
+    }
+
     public function testDestroyInstance()
     {
         $this->assertNull(fcporedirecthelper::destroyInstance());

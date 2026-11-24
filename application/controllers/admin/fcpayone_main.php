@@ -692,20 +692,6 @@ class fcpayone_main extends fcpayone_admindetails
     }
 
     /**
-     * Method returns the checksum result
-     * 
-     * @param  void
-     * @return string
-     */
-    protected function _fcpoGetCheckSumResult() 
-    {
-        $sIncludePath = getShopBasePath() . 'modules/fcPayOne/fcCheckChecksum.php';
-        $oScript = $this->_oFcpoHelper->fcpoGetInstance('fcCheckChecksum', $sIncludePath);
-
-        return $oScript->checkChecksumXml();
-    }
-
-    /**
      * Generates and delivers an xml export of configuration
      * 
      * @param  void
@@ -1072,7 +1058,7 @@ class fcpayone_main extends fcpayone_admindetails
     public function handleApplePayCredentials($sCertFilename, $sKeyFileName)
     {
         $aFiles = $this->_oFcpoHelper->fcpoGetFiles();
-        $sCertDir = getShopBasePath() . 'modules/fc/fcpayone/cert/';
+        $sCertDir = $this->getViewConfig()->fcpoGetCertDirPath();
 
         foreach ($aFiles as $sInputName => $aFile) {
             if (!in_array($sInputName, ['fcpoAplCertificateFile', 'fcpoAplKeyFile'])) {
@@ -1178,11 +1164,11 @@ class fcpayone_main extends fcpayone_admindetails
     {
         try {
             if (!is_dir($destinationPath)) {
-                mkdir($destinationPath, 0700);
+                mkdir($destinationPath, 0700, true);
             }
 
             move_uploaded_file($tempFilePath, $destinationPath . $filename);
-            chmod($destinationPath . $filename, 0644);
+            chmod($destinationPath . $filename, 0600);
 
             return true;
         } catch(Exception $e) {
@@ -1203,12 +1189,12 @@ class fcpayone_main extends fcpayone_admindetails
     {
         try {
             if (!is_dir($destinationPath)) {
-                mkdir($destinationPath, 0700);
+                mkdir($destinationPath, 0700, true);
             }
 
             if (!is_file($destinationPath . $filename)) {
                 touch($destinationPath . $filename);
-                chmod($destinationPath . $filename, 0644);
+                chmod($destinationPath . $filename, 0600);
             }
             file_put_contents($destinationPath . $filename, $content);
 

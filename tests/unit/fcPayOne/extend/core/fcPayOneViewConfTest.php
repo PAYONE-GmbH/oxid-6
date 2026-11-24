@@ -751,11 +751,11 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
      */
     public function testFcpoCertificateExists($sFilename, $blExpected)
     {
-        $sCertDir = sys_get_temp_dir() . '/fcpo_cert_' . uniqid() . '/';
-        mkdir($sCertDir . 'sub', 0700, true);
-        file_put_contents($sCertDir . 'merchant_id.pem', 'someCertificate');
-        file_put_contents($sCertDir . 'merchant_id.txt', 'someText');
-        file_put_contents($sCertDir . 'sub/merchant_id.pem', 'someCertificate');
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+        mkdir($sDataDir . 'cert/sub', 0700, true);
+        file_put_contents($sDataDir . 'cert/merchant_id.pem', 'someCertificate');
+        file_put_contents($sDataDir . 'cert/merchant_id.txt', 'someText');
+        file_put_contents($sDataDir . 'cert/sub/merchant_id.pem', 'someCertificate');
 
         $oMockConfig = $this->getMock('oxConfig', array('getConfigParam'));
         $oMockConfig->expects($this->any())->method('getConfigParam')->will($this->returnValue($sFilename));
@@ -763,18 +763,129 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
         $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
         $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
 
-        $oTestObject = $this->getMock('fcPayOneViewConf', array('fcpoGetCertDirPath'));
-        $oTestObject->expects($this->any())->method('fcpoGetCertDirPath')->will($this->returnValue($sCertDir));
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sDataDir . 'module');
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
 
         $blResult = $oTestObject->fcpoCertificateExists();
 
-        unlink($sCertDir . 'sub/merchant_id.pem');
-        unlink($sCertDir . 'merchant_id.txt');
-        unlink($sCertDir . 'merchant_id.pem');
-        rmdir($sCertDir . 'sub');
-        rmdir($sCertDir);
+        $this->_removeDir($sDataDir);
 
         $this->assertSame($blExpected, $blResult);
+    }
+
+    /**
+     * Returns view config with given data and module directory
+     *
+     * @param string $sDataDir
+     * @param string $sModuleDir
+     * @return fcPayOneViewConf
+     */
+    protected function _getDataDirTestObject($sDataDir, $sModuleDir)
+    {
+        $oTestObject = $this->getMock('fcPayOneViewConf', array('fcpoGetDataDirPath', 'getModulePath'));
+        $oTestObject->expects($this->any())->method('fcpoGetDataDirPath')->will($this->returnValue($sDataDir));
+        $oTestObject->expects($this->any())->method('getModulePath')->will($this->returnValue($sModuleDir));
+
+        return $oTestObject;
+    }
+
+    /**
+     * Removes the given directory with all its content
+     *
+     * @param string $sDir
+     * @return void
+     */
+    protected function _removeDir($sDir)
+    {
+        $aEntries = array_diff(scandir($sDir), array('.', '..'));
+        foreach ($aEntries as $sEntry) {
+            $sPath = rtrim($sDir, '/') . '/' . $sEntry;
+            if (is_dir($sPath)) {
+                $this->_removeDir($sPath);
+            } else {
+                unlink($sPath);
+            }
+        }
+        rmdir($sDir);
+    }
+
+    /**
+     * Testing fcpoGetDataFilePath moves a file of an older module version into the data directory
+     */
+    public function testFcpoGetDataFilePath_FileOfModuleDirectoryMoved()
+    {
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+        $sModuleDir = $sDataDir . 'module';
+        mkdir($sModuleDir . '/mandates', 0700, true);
+        file_put_contents($sModuleDir . '/mandates/PO-123.pdf', 'someMandate');
+
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sModuleDir);
+        $sPath = $oTestObject->fcpoGetDataFilePath('mandates', 'PO-123.pdf');
+
+        $blMoved = is_file($sDataDir . 'mandates/PO-123.pdf') && !is_file($sModuleDir . '/mandates/PO-123.pdf');
+        $sContent = is_file($sPath) ? file_get_contents($sPath) : '';
+        $sMode = is_file($sPath) ? substr(sprintf('%o', fileperms($sPath)), -4) : '';
+
+        $this->_removeDir($sDataDir);
+
+        $this->assertEquals($sDataDir . 'mandates/PO-123.pdf', $sPath);
+        $this->assertTrue($blMoved);
+        $this->assertEquals('someMandate', $sContent);
+        $this->assertEquals('0600', $sMode);
+    }
+
+    /**
+     * Testing fcpoGetDataFilePath keeps an existing file of the data directory
+     */
+    public function testFcpoGetDataFilePath_FileOfDataDirectoryKept()
+    {
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+        $sModuleDir = $sDataDir . 'module';
+        mkdir($sModuleDir . '/mandates', 0700, true);
+        mkdir($sDataDir . 'mandates', 0700, true);
+        file_put_contents($sModuleDir . '/mandates/PO-123.pdf', 'someOldMandate');
+        file_put_contents($sDataDir . 'mandates/PO-123.pdf', 'someMandate');
+
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sModuleDir);
+        $sPath = $oTestObject->fcpoGetDataFilePath('mandates', 'PO-123.pdf');
+        $sContent = file_get_contents($sPath);
+
+        $this->_removeDir($sDataDir);
+
+        $this->assertEquals('someMandate', $sContent);
+    }
+
+    /**
+     * Testing fcpoGetSecret creates the secret once and returns it afterwards
+     */
+    public function testFcpoGetSecret()
+    {
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sDataDir . 'module');
+        $sSecret = $oTestObject->fcpoGetSecret();
+        $sSecondSecret = $oTestObject->fcpoGetSecret();
+        $sMode = substr(sprintf('%o', fileperms($sDataDir . 'secret')), -4);
+
+        $this->_removeDir($sDataDir);
+
+        $this->assertEquals(64, strlen($sSecret));
+        $this->assertEquals($sSecret, $sSecondSecret);
+        $this->assertEquals('0600', $sMode);
+    }
+
+    /**
+     * Testing fcpoGetForwardToken depends on the status message
+     */
+    public function testFcpoGetForwardToken()
+    {
+        $oTestObject = $this->getMock('fcPayOneViewConf', array('fcpoGetSecret'));
+        $oTestObject->expects($this->any())->method('fcpoGetSecret')->will($this->returnValue('someSecret'));
+
+        $sToken = $oTestObject->fcpoGetForwardToken('someStatusmessageId');
+
+        $this->assertEquals($sToken, $oTestObject->fcpoGetForwardToken('someStatusmessageId'));
+        $this->assertNotEquals($sToken, $oTestObject->fcpoGetForwardToken('otherStatusmessageId'));
+        $this->assertEquals(hash_hmac('sha256', 'statusforward:someStatusmessageId', 'someSecret'), $sToken);
     }
 }

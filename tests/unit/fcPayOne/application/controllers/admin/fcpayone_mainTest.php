@@ -635,27 +635,6 @@ class Unit_fcPayOne_Application_Controllers_Admin_fcpayone_main extends OxidTest
     }
 
     /**
-     * Testing _fcpoGetCheckSumResult for coverage
-     *
-     * @param  void
-     * @return void
-     */
-    public function test__fcpoGetCheckSumResult_Coverage() 
-    {
-        $oTestObject = oxNew('fcpayone_main');
-
-        $oMockScript = $this->getMock('fcCheckChecksum', array('checkChecksumXml'));
-        $oMockScript->expects($this->any())->method('checkChecksumXml')->will($this->returnValue('someValue'));
-
-        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
-        $oHelper->expects($this->any())->method('fcpoGetInstance')->will($this->returnValue($oMockScript));
-
-        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-
-        $this->assertEquals('someValue', $oTestObject->_fcpoGetCheckSumResult());
-    }
-
-    /**
      * Testing export for getting the coverage
      *
      * @param  void

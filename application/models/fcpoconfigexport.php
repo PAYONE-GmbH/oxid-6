@@ -195,7 +195,6 @@ class fcpoconfigexport extends oxBase
             $sXml .= $this->_fcpoGetShopXmlGlobal($aShopConfVars);
             $sXml .= $this->_fcpoGetShopXmlClearingTypes($aShopConfVars);
             $sXml .= $this->_fcpoGetShopXmlMisc();
-            $sXml .= $this->_fcpoGetShopXmlChecksums();
             $sXml .= $this->_sT . '</shop>' . $this->_sN;
         }
 
@@ -238,29 +237,6 @@ class fcpoconfigexport extends oxBase
         }
 
         return $sVarName;
-    }
-
-    /**
-     * Returns collected checksum errors if there are any
-     *
-     * @param  void
-     * @return mixed
-     */
-    protected function _getChecksumErrors() 
-    {
-        $blOutput = false;
-        $blCheckSumAvailable = $this->_oFcpoHelper->fcpoCheckClassExists('fcCheckChecksum');
-        if ($blCheckSumAvailable) {
-            $sResult = $this->_fcpoGetCheckSumResult();
-            if ($sResult == 'correct') {
-                return false;
-            } else {
-                $aErrors = json_decode(stripslashes($sResult));
-                if (is_array($aErrors)) {
-                    return $aErrors;
-                }
-            }
-        }
     }
 
     /**
@@ -408,40 +384,6 @@ class fcpoconfigexport extends oxBase
         }
         $sXml .= $this->_sT . $this->_sT . $this->_sT . "</transactionstatus_forwarding>" . $this->_sN;
         $sXml .= $this->_sT . $this->_sT . "</misc>" . $this->_sN;
-
-        return $sXml;
-    }
-
-    /**
-     * Returns shop specific checksum part of xml
-     *
-     * @param  void
-     * @return string
-     */
-    protected function _fcpoGetShopXmlChecksums() 
-    {
-        $sXml = $this->_sT . $this->_sT . "<checksums>" . $this->_sN;
-        $mUrlOpen = $this->_oFcpoHelper->fcpoIniGet('allow_url_fopen');
-        $blCurlAvailable = $this->_oFcpoHelper->fcpoFunctionExists('curl_init');
-
-        if ($mUrlOpen == 0) {
-            $sXml .= $this->_sT . $this->_sT . $this->_sT . "<status>Cant verify checksums, allow_url_fopen is not activated on customer-server</status>" . $this->_sN;
-        } elseif (!$blCurlAvailable) {
-            $sXml .= $this->_sT . $this->_sT . $this->_sT . "<status>Cant verify checksums, curl is not activated on customer-server</status>" . $this->_sN;
-        } else {
-            $aErrors = $this->_getChecksumErrors();
-            if ($aErrors === false) {
-                $sXml .= $this->_sT . $this->_sT . $this->_sT . "<status>Correct</status>" . $this->_sN;
-            } elseif (is_array($aErrors) && count($aErrors) > 0) {
-                $sXml .= $this->_sT . $this->_sT . $this->_sT . "<status>Error</status>" . $this->_sN;
-                $sXml .= $this->_sT . $this->_sT . $this->_sT . "<errors>" . $this->_sN;
-                foreach ($aErrors as $sError) {
-                    $sXml .= $this->_sT . $this->_sT . $this->_sT . $this->_sT . "<error>" . base64_encode($sError) . "</error>" . $this->_sN;
-                }
-                $sXml .= $this->_sT . $this->_sT . $this->_sT . "</errors>" . $this->_sN;
-            }
-        }
-        $sXml .= $this->_sT . $this->_sT . "</checksums>" . $this->_sN;
 
         return $sXml;
     }

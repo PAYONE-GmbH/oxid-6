@@ -97,8 +97,8 @@ class fcPayOneTransactionStatusForwarder extends fcPayOneTransactionStatusBase {
      */
     public function handleForwarding() {
         try {
-            $this->_isJobAlreadyRunning();
             $this->_isKeyValid();
+            $this->_isJobAlreadyRunning();
             $this->_setJobState(self::STATE_STARTING);
             $this->_forwardRequests();
             $this->_setJobState(self::STATE_FINISHED);
@@ -214,10 +214,46 @@ class fcPayOneTransactionStatusForwarder extends fcPayOneTransactionStatusBase {
      */
     protected function _getProcessFilePath()
     {
-        $sTmpPath = dirname(__FILE__)."/";
+        $oViewConf = oxNew('oxViewConfig');
+        $sTmpPath = $oViewConf->fcpoGetDataDirPath();
+        $oViewConf->fcpoCreateDataDir($sTmpPath);
         $sFile = "forwardprocess.txt";
 
         return $sTmpPath.$sFile;
+    }
+
+    /**
+     * Calls via web are only made by the shop itself (status.php, transaction log in admin)
+     * for a single status message and are signed with a token for this message.
+     * Calls from command line need no token.
+     *
+     * @param void
+     * @return void
+     * @throws Exception
+     */
+    protected function _isKeyValid()
+    {
+        if (defined('STDIN')) {
+            return;
+        }
+
+        $sStatusmessageId = $this->_getPostedStatusmessageId();
+        $sToken = (string) filter_input(INPUT_POST, 'token');
+        $oViewConf = oxNew('oxViewConfig');
+
+        if ($sStatusmessageId === '' || !hash_equals($oViewConf->fcpoGetForwardToken($sStatusmessageId), $sToken)) {
+            throw new Exception('Invalid key!');
+        }
+    }
+
+    /**
+     * Returns the status message id of the request
+     *
+     * @return string
+     */
+    protected function _getPostedStatusmessageId()
+    {
+        return (string) filter_input(INPUT_POST, 'statusmessageid');
     }
 
     /**
@@ -241,7 +277,7 @@ class fcPayOneTransactionStatusForwarder extends fcPayOneTransactionStatusBase {
             ";
             $aParams = [];
 
-            $sLimitStatusMessageId = $this->fcGetPostParam('statusmessageid');
+            $sLimitStatusMessageId = $this->_getPostedStatusmessageId();
 
             if ($sLimitStatusMessageId) {
                 $this->_createMissingQueueEntries($sLimitStatusMessageId);

@@ -112,6 +112,38 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneBasketView extends Ox
     }
 
     /**
+     * Testing fcpoGetBasketErrorMessage returns the request value without further decoding
+     */
+    public function test_fcpoGetBasketErrorMessage_NoFurtherDecoding() {
+        $oTestObject = oxNew('fcPayOneBasketView');
+
+        $oMockLang = $this->getMock('oxLang', array('translateString'));
+        $oMockLang
+            ->expects($this->any())
+            ->method('translateString')
+            ->will($this->returnArgument(0));
+
+        $oHelper = $this->getMock('fcpohelper',
+            array(
+                'fcpoGetRequestParameter',
+                'fcpoDeleteSessionVariable',
+                'fcpoGetLang'
+            )
+        );
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValue('some%20Message%21'));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetLang')
+            ->will($this->returnValue($oMockLang));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('some%20Message%21', $oTestObject->fcpoGetBasketErrorMessage());
+    }
+
+    /**
      * Testing _fcpoCheckForAmazonLogoff for coverage
      *
      * @param void

@@ -665,13 +665,14 @@ $('#fcpo_klarna_combined_agreed, #klarna_payment_selector').change(
 
         var payment_category = payment_category_list[payment_id];
 
-        var formParams = '{' +
-            '"payment_container_id":"klarna_widget_combined_container", ' +
-            '"payment_category":"' + payment_category + '",' +
-            '"birthday":"' + birthday + '",' +
-            '"personalid":"' + personalid + '",' +
-            '"telephone":"' + telephone + '"' +
-        '}';
+        // fields which are not available in the form are left out
+        var formParams = JSON.stringify({
+            payment_container_id: 'klarna_widget_combined_container',
+            payment_category: payment_category,
+            birthday: birthday,
+            personalid: personalid,
+            telephone: telephone
+        });
 
         $.ajax(
             {
@@ -683,7 +684,8 @@ $('#fcpo_klarna_combined_agreed, #klarna_payment_selector').change(
                     paymentid: payment_id,
                     action: "start_session",
                     params: formParams,
-                    birthday: birthday
+                    birthday: birthday,
+                    stoken: (typeof(oForm['stoken']) !== 'undefined') ? oForm['stoken'].value : ''
                 },
                 success: function(Response) {
                     var klarnaWidgetCombinedContainer = $('[id="klarna_widget_combined_container"]');
@@ -745,7 +747,7 @@ function fcpoPayWithApplePay(amount, country, currency, networks, checkoutForm) 
             success: function(response) {
                 var data = JSON.parse(response);
                 if ('SUCCESS' !== data.status) {
-                    alert(data.status + ' : ' + data.message + '\n(' + data.errorDetails +')');
+                    alert(data.status + ' : ' + data.message);
                     return
                 }
                 session.completeMerchantValidation(data.merchantSession);

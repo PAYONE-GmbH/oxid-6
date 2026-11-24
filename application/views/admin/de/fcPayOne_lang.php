@@ -493,14 +493,16 @@ $aLang = array(
     'FCPO_CONFIG_GROUP_APPLE_PAY'                      => "Apple Pay",
     'FCPO_HELP_APPLE_PAY_MERCHANT_ID'                  => "Der Identifier Ihrer Apple Pay Merchant ID aus dem Apple Developer Portal, z. B. merchant.de.ihredomain.shop. Sie finden ihn unter Certificates, Identifiers & Profiles → Identifiers → Merchant IDs. Nicht zu verwechseln mit Ihrer PAYONE Händler-ID (MID).",
     'FCPO_APPLE_PAY_MERCHANT_ID'                       => "Apple Pay Merchant ID",
-    'FCPO_HELP_APPLE_PAY_CERTIFICATE'                  => "In diesem Textfeld wird der Dateiname des Zertifikats festgelegt. Sie können einen beliebigen Namen vergeben. Bleibt das Feld beim Speichern leer, wird der ursprüngliche Name der hochgeladenen Datei übernommen. Sie können das Feld außerdem nutzen, um eine bereits auf dem Server vorhandene Zertifikatsdatei umzubenennen, ohne eine neue Datei hochzuladen.",
+    'FCPO_HELP_APPLE_PAY_CERTIFICATE'                  => "In diesem Textfeld wird der Dateiname des Zertifikats festgelegt. Sie können einen beliebigen Namen mit der Endung .pem, .crt, .cer oder .key vergeben (erlaubt sind Buchstaben, Ziffern, Punkt, Binde- und Unterstrich). Bleibt das Feld beim Speichern leer, wird der ursprüngliche Name der hochgeladenen Datei übernommen. Sie können das Feld außerdem nutzen, um eine bereits auf dem Server vorhandene Zertifikatsdatei umzubenennen, ohne eine neue Datei hochzuladen.",
     'FCPO_APPLE_PAY_CERTIFICATE'                       => "Händleridentifikationszertifikat",
     'FCPO_APPLE_PAY_CONFIG_CERTIFICATE_MISSING'        => "Die aktuell konfigurierte Zertifikatsdatei existiert nicht. Apple Pay kann nicht als Zahlungsmethode verwendet werden.",
+    'FCPO_APPLE_PAY_FILENAME_INVALID'                  => "Der Apple-Pay-Dateiname wurde nicht übernommen: Der Dateiname muss auf .pem, .crt, .cer oder .key enden und darf nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich enthalten.",
     'FCPO_HELP_APPLE_PAY_KEY'                      => "Feld zum Hochladen einer Datei, die den Schlüssel enthält.<br/><br/>
-Das Textfeld dient zur Angabe des Zieldateinamens oder des Pfads zu einer bereits auf dem Server vorhandenen Schlüsseldatei.<br/>
+Das Textfeld dient zur Angabe des Dateinamens der Schlüsseldatei im Verzeichnis cert/ des Moduls.<br/>
 - Ist das Feld beim Speichern einer hochgeladenen Datei leer, wird der ursprüngliche Name der hochgeladenen Datei verwendet.<br/>
 - Ist das Feld beim Speichern einer direkten Eingabe leer, wird der Standardname 'merchant_id.key' verwendet.<br/>
-- Trifft keiner der genannten Fälle zu und ist das Feld leer, wird ein leerer Wert verwendet.",
+- Trifft keiner der genannten Fälle zu und ist das Feld leer, wird ein leerer Wert verwendet.<br/><br/>
+Es wird nur ein Dateiname mit der Endung .pem, .crt, .cer oder .key übernommen (erlaubt sind Buchstaben, Ziffern, Punkt, Binde- und Unterstrich).",
     'FCPO_APPLE_PAY_KEY'                               => "Datei für den privaten Zertifikatsschlüssel",
     'FCPO_HELP_APPLE_PAY_KEY_TEXT'                     => "Inhalt des Schlüssels, falls keine Datei bereitgestellt wird. Werden beide Optionen genutzt, hat die hochgeladene Datei Vorrang!",
     'FCPO_APPLE_PAY_KEY_TEXT'                          => "Inhalt des privaten Schlüssels",

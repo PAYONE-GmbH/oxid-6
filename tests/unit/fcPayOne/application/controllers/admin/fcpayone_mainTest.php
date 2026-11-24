@@ -275,6 +275,106 @@ class Unit_fcPayOne_Application_Controllers_Admin_fcpayone_main extends OxidTest
     }
 
     /**
+     * Returns fcpayone_main mock for saving the given string config values
+     *
+     * @param array $aConfStrs
+     * @param object $oMockConfig
+     * @return fcpayone_main
+     */
+    protected function _getSaveTestObject($aConfStrs, $oMockConfig)
+    {
+        $oTestObject = $this->getMock(
+            'fcpayone_main', array(
+                '_fcpoCheckAndAddLogos',
+                '_fcpoCheckRequestAmazonPayConfiguration',
+                '_handlePayPalExpressLogos',
+                '_fcpoInsertProfiles',
+                '_fcpoCheckAndAddRatePayProfile',
+                '_fcpoLoadConfigs',
+                '_fcpoValidateData',
+                '_fcpoAddConfigError',
+                'handleApplePayCredentials',
+            )
+        );
+        $oTestObject->method('_fcpoValidateData')->will($this->returnValue(true));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValueMap(array(
+                array('confbools', null),
+                array('confstrs', $aConfStrs),
+                array('confarrs', null),
+            )));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing save stores valid Apple Pay filenames and handles the files
+     */
+    public function test_Save_AplFilenamesValid()
+    {
+        $aConfStrs = array(
+            'sFCPOApprovalText' => 'someText',
+            'sFCPOAplCertificate' => 'merchant_id.pem',
+            'sFCPOAplKey' => 'merchant_id.key',
+        );
+
+        $oMockConfig = $this->getMockBuilder('oxConfig')->disableOriginalConstructor()->getMock();
+        $oMockConfig
+            ->expects($this->exactly(3))
+            ->method('saveShopConfVar')
+            ->withConsecutive(
+                array('str', 'sFCPOApprovalText', 'someText'),
+                array('str', 'sFCPOAplCertificate', 'merchant_id.pem'),
+                array('str', 'sFCPOAplKey', 'merchant_id.key')
+            );
+
+        $oTestObject = $this->_getSaveTestObject($aConfStrs, $oMockConfig);
+        $oTestObject->expects($this->never())->method('_fcpoAddConfigError');
+        $oTestObject
+            ->expects($this->once())
+            ->method('handleApplePayCredentials')
+            ->with('merchant_id.pem', 'merchant_id.key');
+
+        $oTestObject->save();
+    }
+
+    /**
+     * Testing save keeps the stored Apple Pay filename if the new one is not allowed
+     */
+    public function test_Save_AplFilenameNotAllowed()
+    {
+        $aConfStrs = array(
+            'sFCPOApprovalText' => 'someText',
+            'sFCPOAplCertificate' => 'merchant_id.pem',
+            'sFCPOAplKey' => 'keys/merchant_id.key',
+        );
+
+        $oMockConfig = $this->getMockBuilder('oxConfig')->disableOriginalConstructor()->getMock();
+        $oMockConfig
+            ->expects($this->exactly(2))
+            ->method('saveShopConfVar')
+            ->withConsecutive(
+                array('str', 'sFCPOApprovalText', 'someText'),
+                array('str', 'sFCPOAplCertificate', 'merchant_id.pem')
+            );
+
+        $oTestObject = $this->_getSaveTestObject($aConfStrs, $oMockConfig);
+        $oTestObject
+            ->expects($this->once())
+            ->method('_fcpoAddConfigError')
+            ->with('FCPO_APPLE_PAY_FILENAME_INVALID');
+        $oTestObject->expects($this->never())->method('handleApplePayCredentials');
+
+        $oTestObject->save();
+    }
+
+    /**
      * Testing load country list for coverage
      *
      * @param  void
@@ -934,11 +1034,138 @@ class Unit_fcPayOne_Application_Controllers_Admin_fcpayone_main extends OxidTest
      * @param  void
      * @return void
      */
-    protected function _fcpoTruncateTable($sTableName) 
+    protected function _fcpoTruncateTable($sTableName)
     {
         $sQuery = "DELETE FROM `{$sTableName}` ";
 
         oxDb::getDb()->Execute($sQuery);
+    }
+
+    /**
+     * Data provider for test__fcpoIsValidAplFilename
+     *
+     * @return array
+     */
+    public function provideAplFilenames()
+    {
+        return array(
+            'certificate pem' => array('merchant_id.pem', true),
+            'certificate crt' => array('merchant-id.crt', true),
+            'certificate cer' => array('MerchantId.CER', true),
+            'key' => array('merchant_id.key', true),
+            'multiple dots' => array('merchant.id.2024.key', true),
+            'other extension' => array('merchant_id.php', false),
+            'extension appended' => array('merchant_id.key.php', false),
+            'without extension' => array('merchant_id', false),
+            'nested sub directory' => array('cert/sub/merchant_id.key', false),
+            'sub directory' => array('sub/merchant_id.key', false),
+            'leading dot' => array('.merchant_id.key', false),
+            'space' => array('merchant id.key', false),
+            'empty' => array('', false),
+            'null' => array(null, false),
+        );
+    }
+
+    /**
+     * Testing _fcpoIsValidAplFilename with different filenames
+     *
+     * @dataProvider provideAplFilenames
+     * @param mixed $mFilename
+     * @param bool $blExpected
+     */
+    public function test__fcpoIsValidAplFilename($mFilename, $blExpected)
+    {
+        $oTestObject = oxNew('fcpayone_main');
+
+        $this->assertSame($blExpected, $this->invokeMethod($oTestObject, '_fcpoIsValidAplFilename', array($mFilename)));
+    }
+
+    /**
+     * Testing saveApplePayTextKey writes the key file into the cert directory
+     */
+    public function test_saveApplePayTextKey_ValidFilename()
+    {
+        $sBaseDir = sys_get_temp_dir() . '/fcpo_apl_' . uniqid() . '/';
+        $sCertDir = $sBaseDir . 'cert/';
+        mkdir($sCertDir, 0700, true);
+
+        $oTestObject = $this->getMock('fcpayone_main', array('_fcpoAddConfigError'));
+        $oTestObject->expects($this->never())->method('_fcpoAddConfigError');
+
+        $oMockConfig = $this->getMock('oxConfig', array('saveShopConfVar'));
+        $oMockConfig
+            ->expects($this->once())
+            ->method('saveShopConfVar')
+            ->with('str', 'sFCPOAplKey', 'merchant_id.key');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->invokeMethod($oTestObject, 'saveApplePayTextKey', array('someKeyContent', 'merchant_id.key', $sCertDir));
+
+        $blFileWritten = is_file($sCertDir . 'merchant_id.key');
+        $sContent = $blFileWritten ? file_get_contents($sCertDir . 'merchant_id.key') : '';
+
+        @unlink($sCertDir . 'merchant_id.key');
+        @rmdir($sCertDir);
+        @rmdir($sBaseDir);
+
+        $this->assertTrue($blFileWritten);
+        $this->assertEquals('someKeyContent', $sContent);
+    }
+
+    /**
+     * Testing saveApplePayTextKey does not write a file with a filename which is not allowed
+     */
+    public function test_saveApplePayTextKey_FilenameNotAllowed()
+    {
+        $sBaseDir = sys_get_temp_dir() . '/fcpo_apl_' . uniqid() . '/';
+        $sCertDir = $sBaseDir . 'cert/';
+        mkdir($sCertDir, 0700, true);
+
+        $oTestObject = $this->getMock('fcpayone_main', array('_fcpoAddConfigError'));
+        $oTestObject
+            ->expects($this->once())
+            ->method('_fcpoAddConfigError')
+            ->with('FCPO_APPLE_PAY_FILENAME_INVALID');
+
+        $oMockConfig = $this->getMock('oxConfig', array('saveShopConfVar'));
+        $oMockConfig->expects($this->never())->method('saveShopConfVar');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->invokeMethod($oTestObject, 'saveApplePayTextKey', array('someKeyContent', 'merchant_id.txt', $sCertDir));
+
+        $blFileWritten = is_file($sCertDir . 'merchant_id.txt');
+
+        @unlink($sCertDir . 'merchant_id.txt');
+        @rmdir($sCertDir);
+        @rmdir($sBaseDir);
+
+        $this->assertFalse($blFileWritten);
+    }
+
+    /**
+     * Testing saveApplePayFile does not move an uploaded file with a filename which is not allowed
+     */
+    public function test_saveApplePayFile_FilenameNotAllowed()
+    {
+        $oTestObject = $this->getMock('fcpayone_main', array('_fcpoAddConfigError'));
+        $oTestObject
+            ->expects($this->once())
+            ->method('_fcpoAddConfigError')
+            ->with('FCPO_APPLE_PAY_FILENAME_INVALID');
+
+        $aFileData = array(
+            'name' => 'merchant_id.pem',
+            'size' => 100,
+            'tmp_name' => '/tmp/someUpload',
+        );
+
+        $this->invokeMethod($oTestObject, 'saveApplePayFile', array($aFileData, 'merchant_id.php', '/some/cert/dir/'));
     }
 
 }

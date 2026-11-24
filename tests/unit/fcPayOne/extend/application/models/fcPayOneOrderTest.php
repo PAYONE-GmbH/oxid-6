@@ -1183,13 +1183,42 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
         $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
 
-        $oMockDatabase = $this->getMock('oxDb', array('getOne'));
+        $oMockDatabase = $this->getMock('oxDb', array('getOne', 'quote'));
+        $oMockDatabase->expects($this->any())->method('quote')->will($this->returnValue("'someSessionValue'"));
         $oMockDatabase->expects($this->any())->method('getOne')->will($this->returnValue(false));
         $this->invokeSetAttribute($oTestObject, '_oFcpoDb', $oMockDatabase);
 
         $blResponse = $this->invokeMethod($oTestObject, '_fcpoCheckTxid');
 
         $this->assertEquals(true, $blResponse);
+    }
+
+    /**
+     * Testing _fcpoCheckTxid uses the quoted txid in the query
+     */
+    public function test__fcpoCheckTxid_TxidQuoted()
+    {
+        $oTestObject = oxNew('fcPayOneOrder');
+        $oTestObject->oxorder__oxremark = new oxField('');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValue("some'Txid"));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $oMockDatabase = $this->getMock('oxDb', array('getOne', 'quote'));
+        $oMockDatabase
+            ->expects($this->once())
+            ->method('quote')
+            ->with("some'Txid")
+            ->will($this->returnValue("'someQuotedTxid'"));
+        $oMockDatabase
+            ->expects($this->once())
+            ->method('getOne')
+            ->with("SELECT oxid FROM fcpotransactionstatus WHERE FCPO_TXACTION = 'appointed' AND fcpo_txid = 'someQuotedTxid'")
+            ->will($this->returnValue('someOxid'));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoDb', $oMockDatabase);
+
+        $this->assertEquals(false, $this->invokeMethod($oTestObject, '_fcpoCheckTxid'));
     }
 
     /**
@@ -1689,7 +1718,8 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
         $oMockRequestLog->expects($this->any())->method('load')->will($this->returnValue(true));
         $oMockRequestLog->expects($this->any())->method('getResponseArray')->will($this->returnValue($aResponse));
 
-        $oMockDatabase = $this->getMock('oxDb', array('GetOne'));
+        $oMockDatabase = $this->getMock('oxDb', array('GetOne', 'quote'));
+        $oMockDatabase->expects($this->any())->method('quote')->will($this->returnValue("'someValue'"));
         $oMockDatabase->expects($this->any())->method('GetOne')->will($this->returnValue(1));
         $this->invokeSetAttribute($oTestObject, '_oFcpoDb', $oMockDatabase);
 
@@ -2273,7 +2303,8 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
         $oMockConfig = $this->getMock('OxConfig', array('getConfigParam'));
         $oMockConfig->expects($this->any())->method('getConfigParam')->will($this->returnValue(false));
 
-        $oMockDb = $this->getMock('oxDb', array('Execute', 'GetOne'));
+        $oMockDb = $this->getMock('oxDb', array('Execute', 'GetOne', 'quote'));
+        $oMockDb->expects($this->any())->method('quote')->will($this->returnValue("'someValue'"));
         $oMockDb->expects($this->any())->method('Execute')->will($this->returnValue(true));
         $oMockDb->expects($this->any())->method('GetOne')->will($this->returnValue(1));
 

@@ -1111,7 +1111,7 @@ class fcPayOneOrder extends fcPayOneOrder_parent
 
         $sTestOxid = '';
         if ($sTxid) {
-            $sQuery = "SELECT oxid FROM fcpotransactionstatus WHERE FCPO_TXACTION = 'appointed' AND fcpo_txid = '" . $sTxid . "'";
+            $sQuery = "SELECT oxid FROM fcpotransactionstatus WHERE FCPO_TXACTION = 'appointed' AND fcpo_txid = " . $this->_oFcpoDb->quote($sTxid);
             $sTestOxid = $this->_oFcpoDb->getOne($sQuery);
         }
 
@@ -1446,12 +1446,12 @@ class fcPayOneOrder extends fcPayOneOrder_parent
         );
 
         if ($blFetchCaptureResponse) {
-            $sWhere = "fcpo_request LIKE '%".$this->oxorder__fcpotxid->value."%'";
+            $sWhere = "fcpo_request LIKE ".$this->_oFcpoDb->quote('%'.$this->oxorder__fcpotxid->value.'%');
             $sAnd = "
                 fcpo_requesttype = 'capture'
             ";
         } else {
-            $sWhere = "fcpo_refnr = '{$this->oxorder__fcporefnr->value}' ";
+            $sWhere = "fcpo_refnr = ".$this->_oFcpoDb->quote($this->oxorder__fcporefnr->value)." ";
             $sAnd = "
                 fcpo_requesttype = 'preauthorization' OR 
                 fcpo_requesttype = 'authorization'
@@ -2042,7 +2042,7 @@ class fcPayOneOrder extends fcPayOneOrder_parent
         $this->oxorder__fcpoauthmode = new oxField($sAuthorizationType, oxField::T_RAW);
         $this->oxorder__fcpomode = new oxField($sMode, oxField::T_RAW);
         $this->oxorder__fcpoordernotchecked = new oxField($iOrderNotChecked, oxField::T_RAW);
-        $this->_oFcpoDb->Execute("UPDATE fcporefnr SET fcpo_txid = '{$aResponse['txid']}' WHERE fcpo_refnr = '" . $sRefNr . "'");
+        $this->_oFcpoDb->Execute("UPDATE fcporefnr SET fcpo_txid = " . $this->_oFcpoDb->quote($aResponse['txid']) . " WHERE fcpo_refnr = " . $this->_oFcpoDb->quote($sRefNr));
 
         $this->_fcpoSaveWorkorderId($sPaymentId, $aResponse);
         $this->_fcpoSaveClearingReference($sPaymentId, $aResponse);
@@ -2148,7 +2148,7 @@ class fcPayOneOrder extends fcPayOneOrder_parent
 
                 $sQuery = substr($sQuery, 0, strlen($sQuery)-1);
 
-                $sQuery .= " WHERE oxid='" . $this->oxorder__oxid . "'";
+                $sQuery .= " WHERE oxid=" . $oDb->quote($this->oxorder__oxid->value);
 
                 $oDb->execute($sQuery);
             }

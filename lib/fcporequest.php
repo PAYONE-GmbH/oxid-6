@@ -2427,9 +2427,11 @@ class fcpoRequest extends oxSuperCfg
         $aResponse = $this->send();
 
         if ($aPositions && $aResponse && array_key_exists('status', $aResponse) !== false && $aResponse['status'] == 'APPROVED') {
+            $oDb = oxDb::getDb();
             foreach ($aPositions as $sOrderArtId => $aPos) {
-                $sQuery = "UPDATE oxorderarticles SET fcpocapturedamount = fcpocapturedamount + {$aPos['amount']} WHERE oxid = '{$sOrderArtId}'";
-                oxDb::getDb()->Execute($sQuery);
+                $sAmount = sprintf('%F', (float) $aPos['amount']);
+                $sQuery = "UPDATE oxorderarticles SET fcpocapturedamount = fcpocapturedamount + {$sAmount} WHERE oxid = " . $oDb->quote($sOrderArtId);
+                $oDb->Execute($sQuery);
             }
         }
 
@@ -2578,7 +2580,8 @@ class fcpoRequest extends oxSuperCfg
                         $sQuery = "UPDATE oxorder SET fcpodiscountdebited = 1 WHERE oxid = '{$oOrder->getId()}'";
                         break;
                     default:
-                        $sQuery = "UPDATE oxorderarticles SET fcpodebitedamount = fcpodebitedamount + {$aPos['amount']} WHERE oxid = '{$sOrderArtId}'";
+                        $sAmount = sprintf('%F', (float) $aPos['amount']);
+                        $sQuery = "UPDATE oxorderarticles SET fcpodebitedamount = fcpodebitedamount + {$sAmount} WHERE oxid = " . oxDb::getDb()->quote($sOrderArtId);
                         break;
                 }
                 oxDb::getDb()->Execute($sQuery);
@@ -2816,7 +2819,7 @@ class fcpoRequest extends oxSuperCfg
         $sPostUrl =  escapeshellarg($aUrlArray['scheme'] . "://" . $aUrlArray['host'] . $aUrlArray['path']);
         $sPostData = escapeshellarg($aUrlArray['query']);
 
-        $sCommand = $sCurlPath . " -m 45 -k -d \"" . $sPostData . "\" " . $sPostUrl;
+        $sCommand = $sCurlPath . " -m 45 -d " . $sPostData . " " . $sPostUrl;
         $iSysOut = -1;
         $sTemp = exec($sCommand, $aResponse, $iSysOut);
         if ($iSysOut != 0) {

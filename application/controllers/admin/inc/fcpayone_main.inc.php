@@ -71,6 +71,7 @@ class ajaxComponent extends ajaxListComponent
     {
         // looking for table/view
         $sCountryTable = getViewName('oxcountry');
+        $oDb = oxDb::getDb();
         $sCountryId      = $this->_oFcPoHelper->fcpoGetRequestParameter('oxid');
         $sSynchCountryId = $this->_oFcPoHelper->fcpoGetRequestParameter('synchoxid');        
         $sType           = $this->_oFcPoHelper->fcpoGetRequestParameter('type');
@@ -82,13 +83,13 @@ class ajaxComponent extends ajaxListComponent
         } else {
 
             $sQAdd  = " from fcpopayment2country left join $sCountryTable on $sCountryTable.oxid=fcpopayment2country.fcpo_countryid ";
-            $sQAdd .= "where $sCountryTable.oxactive = '1' and fcpopayment2country.fcpo_paymentid = '$sCountryId' and fcpopayment2country.fcpo_type = '{$sType}' ";
+            $sQAdd .= "where $sCountryTable.oxactive = '1' and fcpopayment2country.fcpo_paymentid = " . $oDb->quote($sCountryId) . " and fcpopayment2country.fcpo_type = " . $oDb->quote($sType) . " ";
         }
 
         if ($sSynchCountryId && $sSynchCountryId != $sCountryId ) {
             $sQAdd .= "and $sCountryTable.oxid not in ( ";
             $sQAdd .= "select $sCountryTable.oxid from fcpopayment2country left join $sCountryTable on $sCountryTable.oxid=fcpopayment2country.fcpo_countryid ";
-            $sQAdd .= "where fcpopayment2country.fcpo_paymentid = '$sSynchCountryId' and fcpopayment2country.fcpo_type = '{$sType}' ) ";
+            $sQAdd .= "where fcpopayment2country.fcpo_paymentid = " . $oDb->quote($sSynchCountryId) . " and fcpopayment2country.fcpo_type = " . $oDb->quote($sType) . " ) ";
         }
 
         return $sQAdd;

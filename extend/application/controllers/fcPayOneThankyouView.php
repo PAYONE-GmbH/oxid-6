@@ -96,11 +96,6 @@ class fcPayOneThankyouView extends fcPayOneThankyouView_parent
                 $oPORequest = $this->_oFcpoHelper->getFactoryObject('fcporequest');
                 $sPdfUrl = $oPORequest->sendRequestGetFile($oOrder->getId(), $sMandateIdentification, $sMode);
             }
-
-            $oUser = $this->getUser();
-            if(!$oUser || !$oUser->oxuser__oxpassword->value) {
-                $sPdfUrl .= '&uid='.$this->_oFcpoHelper->fcpoGetSessionVariable('sFcpoUserId');
-            }
         }
         $this->_sMandatePdfUrl = $sPdfUrl;
         $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoMandate');
@@ -131,24 +126,44 @@ class fcPayOneThankyouView extends fcPayOneThankyouView_parent
     
     
     /**
-     * Sets userid into session berfore triggering the parent method
-     * 
+     * Remembers the order for the mandate download before triggering the parent method
+     *
      * @param  void
      * @return string
      */
-    public function render() 
+    public function render()
     {
-        $oUser = $this->getUser();
-        if($oUser) {
-            $this->_oFcpoHelper->fcpoSetSessionVariable('sFcpoUserId', $oUser->getId());
-        }
+        $this->_fcpoSetMandateOrderId();
 
         $this->_fcpoHandleAmazonThankyou();
         $this->_fcpoDeleteSessionVariablesOnOrderFinish();
 
         $sReturn = parent::render();
-        
+
         return $sReturn;
+    }
+
+    /**
+     * Guests have no account to download the mandate later on, so the id of
+     * the finished guest order is kept in session for download.php
+     *
+     * @param void
+     * @return void
+     */
+    protected function _fcpoSetMandateOrderId()
+    {
+        $this->_oFcpoHelper->fcpoDeleteSessionVariable('sFcpoMandateOrderId');
+
+        $oUser = $this->getUser();
+        $oOrder = $this->getOrder();
+        if (!$oUser || !$oOrder) {
+            return;
+        }
+
+        $blIsGuest = ($oUser->oxuser__oxpassword->value == '');
+        if ($blIsGuest) {
+            $this->_oFcpoHelper->fcpoSetSessionVariable('sFcpoMandateOrderId', $oOrder->getId());
+        }
     }
 
     /**

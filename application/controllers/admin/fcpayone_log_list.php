@@ -106,14 +106,15 @@ class fcpayone_log_list extends fcpayone_adminlist
     protected function _prepareWhereQuery( $aWhere, $sQ ) 
     {
         $sQ = parent::_prepareWhereQuery($aWhere, $sQ);
+        $oDb = oxDb::getDb();
 
         $aPortalIds = [
-            "'".$this->getPortalId()."'",
-            "'".$this->getSecInvoicePortalId()."'",
-            "'".$this->getBNPLPortalId()."'",
+            $oDb->quote($this->getPortalId()),
+            $oDb->quote($this->getSecInvoicePortalId()),
+            $oDb->quote($this->getBNPLPortalId()),
         ];
         $sAid = $this->getSubAccountId();
-        return $sQ." AND fcpotransactionstatus.fcpo_portalid IN (" . join(',', $aPortalIds) . ") AND fcpotransactionstatus.fcpo_aid = '{$sAid}' ";
+        return $sQ." AND fcpotransactionstatus.fcpo_portalid IN (" . join(',', $aPortalIds) . ") AND fcpotransactionstatus.fcpo_aid = " . $oDb->quote($sAid) . " ";
     }
     
     

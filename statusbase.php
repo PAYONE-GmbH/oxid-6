@@ -126,6 +126,16 @@ class fcPayOneTransactionStatusBase extends oxBase {
     }
 
     /**
+     * Returns the key of the request, it is only accepted as POST parameter
+     *
+     * @return string
+     */
+    protected function _getPostedKey()
+    {
+        return (string) filter_input(INPUT_POST, 'key');
+    }
+
+    /**
      * Check if key is available and valid. Throw exception if not
      *
      * @param void
@@ -138,7 +148,7 @@ class fcPayOneTransactionStatusBase extends oxBase {
             return;
         }
 
-        $sKey = $this->fcGetPostParam('key');
+        $sKey = $this->_getPostedKey();
         if (!$sKey) {
             throw new Exception('Key missing!');
         }
@@ -150,7 +160,7 @@ class fcPayOneTransactionStatusBase extends oxBase {
         );
         $blValid = false;
         foreach ($aKeys as $i => $sConfigKey) {
-            if(md5($sConfigKey) != $sKey) {
+            if(!hash_equals(md5((string) $sConfigKey), $sKey)) {
                 continue;
             }
             $blValid = true;

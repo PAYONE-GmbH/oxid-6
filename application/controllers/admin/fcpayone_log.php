@@ -181,8 +181,8 @@ class fcpayone_log extends fcpayone_admindetails
         curl_setopt($oCurl, CURLOPT_POST, 1);
         curl_setopt($oCurl, CURLOPT_POSTFIELDS, $sParams);
 
-        curl_setopt($oCurl, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($oCurl, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($oCurl, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($oCurl, CURLOPT_SSL_VERIFYHOST, 2);
 
         curl_exec($oCurl);
         curl_close($oCurl);

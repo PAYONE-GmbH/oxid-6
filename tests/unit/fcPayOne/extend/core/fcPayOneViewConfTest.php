@@ -725,4 +725,56 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
         UtilsObject::resetClassInstances();
         fcpopaymenthelper::destroyInstance();
     }
+
+    /**
+     * Data provider for testFcpoCertificateExists
+     *
+     * @return array
+     */
+    public function provideCertificateFilenames()
+    {
+        return array(
+            'existing file' => array('merchant_id.pem', true),
+            'missing file' => array('other_id.pem', false),
+            'file in sub directory' => array('sub/merchant_id.pem', false),
+            'other extension' => array('merchant_id.txt', false),
+            'empty' => array('', false),
+        );
+    }
+
+    /**
+     * Testing fcpoCertificateExists only finds certificates inside the cert directory
+     *
+     * @dataProvider provideCertificateFilenames
+     * @param string $sFilename
+     * @param bool $blExpected
+     */
+    public function testFcpoCertificateExists($sFilename, $blExpected)
+    {
+        $sCertDir = sys_get_temp_dir() . '/fcpo_cert_' . uniqid() . '/';
+        mkdir($sCertDir . 'sub', 0700, true);
+        file_put_contents($sCertDir . 'merchant_id.pem', 'someCertificate');
+        file_put_contents($sCertDir . 'merchant_id.txt', 'someText');
+        file_put_contents($sCertDir . 'sub/merchant_id.pem', 'someCertificate');
+
+        $oMockConfig = $this->getMock('oxConfig', array('getConfigParam'));
+        $oMockConfig->expects($this->any())->method('getConfigParam')->will($this->returnValue($sFilename));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+
+        $oTestObject = $this->getMock('fcPayOneViewConf', array('fcpoGetCertDirPath'));
+        $oTestObject->expects($this->any())->method('fcpoGetCertDirPath')->will($this->returnValue($sCertDir));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $blResult = $oTestObject->fcpoCertificateExists();
+
+        unlink($sCertDir . 'sub/merchant_id.pem');
+        unlink($sCertDir . 'merchant_id.txt');
+        unlink($sCertDir . 'merchant_id.pem');
+        rmdir($sCertDir . 'sub');
+        rmdir($sCertDir);
+
+        $this->assertSame($blExpected, $blResult);
+    }
 }

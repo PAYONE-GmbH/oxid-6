@@ -2920,6 +2920,55 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOnePaymentView extends O
     }
 
     /**
+     * Testing _fcpoSetInstallmentOptionsByResponse remembers the credit information urls in session
+     */
+    public function test__fcpoSetInstallmentOptionsByResponse_CreditInformationUrlsInSession()
+    {
+        $aMockResponse = array(
+            'status' => 'OK',
+            'add_paydata[PaymentDetails_1_Duration]' => '3',
+            'add_paydata[PaymentDetails_1_Currency]' => 'EUR',
+            'add_paydata[PaymentDetails_1_StandardCreditInformationUrl]' => 'https://payment.example.com/draft?trxId=1',
+            'add_paydata[PaymentDetails_1_Usage]' => 'someUsage',
+            'add_paydata[PaymentDetails_1_EffectiveInterestRate]' => '1',
+            'add_paydata[PaymentDetails_1_InterestRate]' => '1',
+            'add_paydata[PaymentDetails_1_OriginalAmount]' => '100',
+            'add_paydata[PaymentDetails_1_TotalAmount]' => '102',
+            'add_paydata[PaymentDetails_1_MinimumInstallmentFee]' => '0',
+            'add_paydata[PaymentDetails_1_Installment_1_Amount]' => '34',
+            'add_paydata[PaymentDetails_1_Installment_1_Due]' => '2026-12-01',
+            'add_paydata[PaymentDetails_2_Duration]' => '6',
+            'add_paydata[PaymentDetails_2_Currency]' => 'EUR',
+            'add_paydata[PaymentDetails_2_StandardCreditInformationUrl]' => 'https://payment.example.com/draft?trxId=2',
+            'add_paydata[PaymentDetails_2_Usage]' => 'someUsage',
+            'add_paydata[PaymentDetails_2_EffectiveInterestRate]' => '1',
+            'add_paydata[PaymentDetails_2_InterestRate]' => '1',
+            'add_paydata[PaymentDetails_2_OriginalAmount]' => '100',
+            'add_paydata[PaymentDetails_2_TotalAmount]' => '102',
+            'add_paydata[PaymentDetails_2_MinimumInstallmentFee]' => '0',
+            'add_paydata[PaymentDetails_2_Installment_1_Amount]' => '17',
+            'add_paydata[PaymentDetails_2_Installment_1_Due]' => '2026-12-01',
+        );
+
+        $oTestObject = oxNew('fcPayOnePaymentView');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper
+            ->expects($this->once())
+            ->method('fcpoSetSessionVariable')
+            ->with(
+                'fcpoUnzerCreditInfoUrls',
+                array(
+                    'https://payment.example.com/draft?trxId=2',
+                    'https://payment.example.com/draft?trxId=1',
+                )
+            );
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->invokeMethod($oTestObject, '_fcpoSetInstallmentOptionsByResponse', array($aMockResponse));
+    }
+
+    /**
      * Testing _fcpoPerformPayolutionPreCheck in case precheck is needed and result is valid
      */
     public function test__fcpoPerformPayolutionPreCheck_PrecheckNeededValid()

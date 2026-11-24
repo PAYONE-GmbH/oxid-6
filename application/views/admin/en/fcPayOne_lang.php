@@ -503,14 +503,16 @@ $aLang = array(
     'FCPO_CONFIG_GROUP_APPLE_PAY'                      => "Apple Pay",
     'FCPO_HELP_APPLE_PAY_MERCHANT_ID'                  => "The identifier of your Apple Pay Merchant ID from the Apple Developer Portal, e.g. merchant.com.yourdomain.shop. You can find it under Certificates, Identifiers & Profiles → Identifiers → Merchant IDs. Not to be confused with your PAYONE Merchant ID (MID).",
     'FCPO_APPLE_PAY_MERCHANT_ID'                       => "Apple Pay Merchant ID",
-    'FCPO_HELP_APPLE_PAY_CERTIFICATE'                  => "This text field is used to specify the certificate filename. You can assign any name you wish. If the field is left blank when saving, the original name of the uploaded file is used. You can also use this field to rename a certificate file that already exists on the server without uploading a new file.",
+    'FCPO_HELP_APPLE_PAY_CERTIFICATE'                  => "This text field is used to specify the certificate filename. You can assign any name with the extension .pem, .crt, .cer or .key (allowed characters: letters, digits, dot, hyphen and underscore). If the field is left blank when saving, the original name of the uploaded file is used. You can also use this field to rename a certificate file that already exists on the server without uploading a new file.",
     'FCPO_APPLE_PAY_CERTIFICATE'                       => "Merchant Identification Certificate file",
     'FCPO_APPLE_PAY_CONFIG_CERTIFICATE_MISSING'        => "The current configured certificate file doesn't exist. Apple Pay cannot be used as payment method.",
+    'FCPO_APPLE_PAY_FILENAME_INVALID'                  => "The Apple Pay filename was not applied: the filename must end with .pem, .crt, .cer or .key and may only contain letters, digits, dot, hyphen and underscore.",
     'FCPO_HELP_APPLE_PAY_KEY'                          => "Field to upload a file containing the key.<br/><br/>
-The text field is used to name the destination file, or path to an existing key file on server.<br/>
+The text field is used to name the key file inside the cert/ directory of the module.<br/>
 - If empty while saving uploaded file, it will take the uploaded file's initial name.<br/>
 - If empty while saving direct input, it will take the default name 'merchant_id.key'.<br/>
-- If empty while not doing any of those, it will take an empty value.",
+- If empty while not doing any of those, it will take an empty value.<br/><br/>
+Only a filename with the extension .pem, .crt, .cer or .key (allowed characters: letters, digits, dot, hyphen and underscore).",
     'FCPO_APPLE_PAY_KEY'                               => "Certificate private key file",
     'FCPO_HELP_APPLE_PAY_KEY_TEXT'                     => "Content of the key, if no file provided. Priority goes to uploaded file if both options are used !",
     'FCPO_APPLE_PAY_KEY_TEXT'                          => "Content of private key",

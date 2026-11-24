@@ -83,6 +83,9 @@ class fcCheckChecksum
             $sResponse = file_get_contents($sRequestUrl);
             if($sResponse) {
                 $aFiles = json_decode($sResponse);
+                if (!is_array($aFiles)) {
+                    $aFiles = array();
+                }
             }
         }
         return $aFiles;
@@ -92,6 +95,10 @@ class fcCheckChecksum
     {
         $aChecksums = array();
         foreach ($aFiles as $sFilePath) {
+            // only relative paths inside the shop directory
+            if (!is_string($sFilePath) || strpos($sFilePath, '..') !== false || strpos($sFilePath, ':') !== false || substr($sFilePath, 0, 1) === '/') {
+                continue;
+            }
             $sFullFilePath = $this->_getShopBasePath().$sFilePath;
             if(file_exists($sFullFilePath)) {
                 $aChecksums[md5($sFilePath)] = md5_file($sFullFilePath);
@@ -141,7 +148,7 @@ class fcCheckChecksum
                 }
                 if(is_array($aErrors)) {
                     foreach ($aErrors as $sError) {
-                        echo $sError.'<br>';
+                        echo htmlspecialchars((string) $sError, ENT_QUOTES).'<br>';
                     }
                 }
             }

@@ -30,17 +30,19 @@ if(file_exists(dirname(__FILE__)."/config.ipwhitelist.php")) {
     exit;
 }
 
-$sClientIp = null;
-if(isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-    $aIps = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-    $sTmpClientIp = trim($aIps[0]);
-    $blAllowed = in_array($sTmpClientIp, $aWhitelistForwarded);
-    if ($blAllowed) {
-        $sClientIp = $sTmpClientIp;
+$sRemoteIp = $_SERVER['REMOTE_ADDR'];
+// X-Forwarded-For is only used if the request comes from one of the configured proxies / load balancers.
+// The header is read from right to left, the first address which is not a configured proxy is the sender.
+if(isset($_SERVER['HTTP_X_FORWARDED_FOR']) && in_array($sRemoteIp, $aWhitelistForwarded)) {
+    $aIps = array_reverse(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
+    foreach ($aIps as $sForwardedIp) {
+        $sRemoteIp = trim($sForwardedIp);
+        if (!in_array($sRemoteIp, $aWhitelistForwarded)) {
+            break;
+        }
     }
 }
 
-$sRemoteIp = isset($sClientIp) ? $sClientIp : $_SERVER['REMOTE_ADDR'];
 if(array_search($sRemoteIp, $aWhitelist) === false) {
     $blMatch = false;
     foreach ($aWhitelist as $sIP) {
@@ -224,7 +226,7 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
         $aParams = [
             'sOxid' => $sOxid,
             'iOrderNr' => $iOrderNr,
-            'key' => $this->fcGetPostParam('key'),
+            'key' => $this->_getPostedKey(),
             'txaction' => $this->fcGetPostParam('txaction'),
             'portalid' => $this->fcGetPostParam('portalid'),
             'aid' => $this->fcGetPostParam('aid'),
@@ -319,7 +321,7 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
      */
     protected function _directRedirect($sStatusmessageId)
     {
-        $sKey = $this->fcGetPostParam('key');
+        $sKey = $this->_getPostedKey();
         $sParams = '';
         $sParams .= $this->_addParam('key', $sKey);
         $sParams .= $this->_addParam('statusmessageid', $sStatusmessageId);
@@ -339,8 +341,8 @@ class fcPayOneTransactionStatusHandler extends fcPayOneTransactionStatusBase
         curl_setopt($oCurl, CURLOPT_POST, 1);
         curl_setopt($oCurl, CURLOPT_POSTFIELDS, $sParams);
 
-        curl_setopt($oCurl, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($oCurl, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($oCurl, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($oCurl, CURLOPT_SSL_VERIFYHOST, 2);
 
         curl_setopt($oCurl, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($oCurl, CURLOPT_TIMEOUT_MS, $iTimeout);

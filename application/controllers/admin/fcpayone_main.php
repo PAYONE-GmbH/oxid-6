@@ -351,8 +351,15 @@ class fcpayone_main extends fcpayone_admindetails
             }
         }
 
+        $blValidAplFilenames = true;
         if (is_array($aConfStrs)) {
             foreach ($aConfStrs as $sVarName => $sVarVal) {
+                // Apple Pay files are always located in the cert directory, keep the stored name if the new one does not fit
+                $blIsAplFilename = in_array($sVarName, array('sFCPOAplCertificate', 'sFCPOAplKey'));
+                if ($blIsAplFilename && $sVarVal !== '' && !$this->_fcpoIsValidAplFilename($sVarVal)) {
+                    $blValidAplFilenames = false;
+                    continue;
+                }
                 $oConfig->saveShopConfVar("str", $sVarName, $sVarVal);
             }
         }
@@ -379,11 +386,15 @@ class fcpayone_main extends fcpayone_admindetails
 
         $this->_handlePayPalExpressLogos();
 
-        $this->handleApplePayCredentials(
-            $aConfStrs['sFCPOAplCertificate'],
-            $aConfStrs['sFCPOAplKey']
-        );
-        
+        if ($blValidAplFilenames) {
+            $this->handleApplePayCredentials(
+                $aConfStrs['sFCPOAplCertificate'],
+                $aConfStrs['sFCPOAplKey']
+            );
+        } else {
+            $this->_fcpoAddConfigError('FCPO_APPLE_PAY_FILENAME_INVALID');
+        }
+
         //reload config after saving
         $sOxid = $oConfig->getShopId();
         $this->_fcpoLoadConfigs($sOxid);
@@ -1100,6 +1111,11 @@ class fcpayone_main extends fcpayone_admindetails
                 $sFilename = $sPostedFilename;
             }
 
+            if (!$this->_fcpoIsValidAplFilename($sFilename)) {
+                $this->_fcpoAddConfigError('FCPO_APPLE_PAY_FILENAME_INVALID');
+                return;
+            }
+
             $this->saveFile(
                 $sFilename,
                 $aFileData['tmp_name'],
@@ -1123,6 +1139,11 @@ class fcpayone_main extends fcpayone_admindetails
                 $filename = $sPostedFilename;
             }
 
+            if (!$this->_fcpoIsValidAplFilename($filename)) {
+                $this->_fcpoAddConfigError('FCPO_APPLE_PAY_FILENAME_INVALID');
+                return;
+            }
+
             $blResult = $this->writeFile($filename, $sKeyContent, $sCertDir);
 
             if ($blResult) {
@@ -1130,6 +1151,18 @@ class fcpayone_main extends fcpayone_admindetails
                 $oConfig->saveShopConfVar("str", 'sFCPOAplKey', $filename);
             }
         }
+    }
+
+    /**
+     * Checks if the given name can be used as filename for the Apple Pay
+     * certificate or key inside the cert directory
+     *
+     * @param string $sFilename
+     * @return bool
+     */
+    protected function _fcpoIsValidAplFilename($sFilename)
+    {
+        return $this->getViewConfig()->fcpoIsValidAplFilename($sFilename);
     }
 
     /**

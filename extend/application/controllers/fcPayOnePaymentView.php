@@ -2882,9 +2882,18 @@ class fcPayOnePaymentView extends fcPayOnePaymentView_parent
 
             $this->_fcpoSetRatepayInstallmentMonthDetail($iInstallmentIndex, $sKey, $aResponse);
 
-            // check search pattern to receive month of current installment detail 
+            // check search pattern to receive month of current installment detail
         }
         krsort($this->_aInstallmentCalculation);
+
+        // remember the delivered credit information urls, only these can be loaded via fcpopopup_content.php
+        $aCreditInfoUrls = array();
+        foreach ($this->_aInstallmentCalculation as $aInstallment) {
+            if (!empty($aInstallment['StandardCreditInformationUrl'])) {
+                $aCreditInfoUrls[] = $aInstallment['StandardCreditInformationUrl'];
+            }
+        }
+        $this->_oFcpoHelper->fcpoSetSessionVariable('fcpoUnzerCreditInfoUrls', $aCreditInfoUrls);
     }
 
     /**

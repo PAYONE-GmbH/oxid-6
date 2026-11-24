@@ -80,6 +80,22 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneUserView extends Oxid
         $this->assertEquals('someMessage', $oTestObject->fcpoGetUserErrorMessage());
     }
 
+    /**
+     * Testing fcpoGetUserErrorMessage returns the request value without further decoding
+     */
+    public function test_fcpoGetUserErrorMessage_NoFurtherDecoding() {
+        $oTestObject = oxNew('fcPayOneUserView');
+
+        $oHelper = $this->getMock('fcpohelper', array('fcpoGetRequestParameter'));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValue('some%20Message%21'));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('some%20Message%21', $oTestObject->fcpoGetUserErrorMessage());
+    }
+
 
     /**
      * Testing fcpoAmazonLoginReturn with needed data

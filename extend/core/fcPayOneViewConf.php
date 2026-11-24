@@ -903,7 +903,27 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
         $oConfig = $this->_oFcpoHelper->fcpoGetConfig();
         $certificateFilename = $oConfig->getConfigParam('sFCPOAplCertificate');
 
+        if (!$this->fcpoIsValidAplFilename($certificateFilename)) {
+            return false;
+        }
+
         return is_file($this->fcpoGetCertDirPath() . $certificateFilename);
+    }
+
+    /**
+     * Checks if the given name can be used as filename for the Apple Pay
+     * certificate or key inside the cert directory
+     *
+     * @param string $sFilename
+     * @return bool
+     */
+    public function fcpoIsValidAplFilename($sFilename)
+    {
+        if (!is_string($sFilename)) {
+            return false;
+        }
+
+        return (bool) preg_match('/^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(pem|crt|cer|key)$/i', $sFilename);
     }
 
     public function fcpoGetBNPLDeviceToken($sPaylaPartnerId,$sPartnerMerchantId)

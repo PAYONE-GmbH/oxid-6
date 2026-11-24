@@ -28,8 +28,8 @@
                         [{foreach from=$edit->getRequestArray() key=key item=entry}]
                             [{assign var="listclass" value=listitem$blWhite }]
                             <tr>
-                                <td class="[{ $listclass}]">[{$key}]</td>
-                                <td class="[{ $listclass}]">[{$entry}]</td>
+                                <td class="[{ $listclass}]">[{$key|escape}]</td>
+                                <td class="[{ $listclass}]">[{$entry|escape}]</td>
                             </tr>
                             [{if $blWhite == "2"}]
                                 [{assign var="blWhite" value=""}]
@@ -50,8 +50,8 @@
                         [{foreach from=$edit->getResponseArray() key=key item=entry}]
                             [{assign var="listclass" value=listitem$blWhite }]
                             <tr>
-                                <td class="[{ $listclass}]">[{$key}]</td>
-                                <td class="[{ $listclass}]">[{$entry}]</td>
+                                <td class="[{ $listclass}]">[{$key|escape}]</td>
+                                <td class="[{ $listclass}]">[{$entry|escape}]</td>
                             </tr>
                             [{if $blWhite == "2"}]
                                 [{assign var="blWhite" value=""}]

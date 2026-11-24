@@ -31,7 +31,6 @@ include_once getShopBasePath() . "/bootstrap.php";
 $sResource = filter_input(INPUT_GET, 'resource');
 $sLoadUrl = filter_input(INPUT_GET, 'loadurl');
 $sDuration = filter_input(INPUT_GET, 'duration');
-$sUseLogin = filter_input(INPUT_GET, 'login');
 
 
 /**
@@ -83,7 +82,7 @@ class fcpopopup_content extends oxBase
         $this->_sUrl = $this->_fcpoParseRequest($sResource, $sUrl);
         $this->_blUseLogin = $blUseLogin;
         $this->_blPdfHeader = $blPdfHeader;
-        $this->_sDuration = $sDuration;
+        $this->_sDuration = (int) $sDuration;
     }
 
     /**
@@ -105,6 +104,8 @@ class fcpopopup_content extends oxBase
         curl_setopt($resCurl, CURLOPT_URL, $sUrl);
         curl_setopt($resCurl, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($resCurl, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($resCurl, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+        curl_setopt($resCurl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
          
         if ($this->_blUseLogin) {
             $aCredentials = $this->_fcpoGetPayolutionCredentials(); 
@@ -212,15 +213,34 @@ class fcpopopup_content extends oxBase
 
         switch ($aMetaRequest['type']) {
             case 'regexp':
-                return preg_match($aMetaRequest['meta'], $sUrl) ? $sUrl : '';
+                if (!preg_match($aMetaRequest['meta'], $sUrl)) {
+                    return '';
+                }
+                return $this->_fcpoIsCreditInformationUrlOfSession($sUrl) ? $sUrl : '';
             case 'url':
                 return ($aMetaRequest['meta'] == $sUrl) ? $sUrl : '';
         }
 
         return '';
     }
-    
+
+    /**
+     * Checks if the url was delivered to the current session by the installment calculation
+     *
+     * @param string $sUrl
+     * @return bool
+     */
+    protected function _fcpoIsCreditInformationUrlOfSession($sUrl)
+    {
+        // config init starts the session
+        $this->getConfig()->init();
+        $aUrls = \OxidEsales\Eshop\Core\Registry::getSession()->getVariable('fcpoUnzerCreditInfoUrls');
+
+        return is_array($aUrls) && in_array($sUrl, $aUrls, true);
+    }
+
 }
 
-$oPopupContent = new fcpopopup_content($sResource, $sLoadUrl, $sDuration, true, (bool)$sUseLogin);
+$blUseLogin = ($sResource === fcpopopup_content::UNZER_CREDIT_INFO_URL_RESOURCE);
+$oPopupContent = new fcpopopup_content($sResource, $sLoadUrl, $sDuration, true, $blUseLogin);
 echo $oPopupContent->fcpo_fetch_content();

@@ -1031,16 +1031,18 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneOrderView extends Oxi
         $oTestObject = $this->getMock('fcPayOneOrderView', array('_fcpoGetIdByCode'));
         
         $oMockOrder = $this->getMock('oxOrder', array('fcpoGetAddressIdByResponse'));
-        $oMockOrder->expects($this->any())->method('fcpoGetAddressIdByResponse')->will($this->returnValue('someAddressId'));
-        
+        $oMockOrder->expects($this->once())->method('fcpoGetAddressIdByResponse')
+            ->with($this->anything(), 'MyStreet', '123', 'someUserId')
+            ->will($this->returnValue('someAddressId'));
+
         $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
         $oHelper->expects($this->any())->method('getFactoryObject')->will($this->returnValue($oMockOrder));
 
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
-       
+
         $aMockResponse = array('add_paydata[shipping_street]' => 'MyStreet 123');
 
-        $this->assertEquals('someAddressId', $oTestObject->_fcpoGetExistingPayPalAddressId($aMockResponse));
+        $this->assertEquals('someAddressId', $oTestObject->_fcpoGetExistingPayPalAddressId($aMockResponse, 'someUserId'));
     }
 
     /**

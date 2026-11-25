@@ -13,6 +13,9 @@ Redirect payments: The success URL contains a one-time token, the delivery addre
 API log: The access key, bank and card data are shortened before they are logged.
 Removed the unused file fcCheckChecksum.php and the checksum section of the configuration export.
 Removed the unused file version.php, the module version is shown in the admin area.
+BNPL: The device token for Payla contains a random ID which is created once per session.
+File storage: If var/fcpayone/secret cannot be created, the module stops with an error message which names the directory.
+PayPal Express: Only delivery addresses of the logged-in customer are used when an existing address matching the PayPal shipping address is searched.
 
 Bug Fixes
 

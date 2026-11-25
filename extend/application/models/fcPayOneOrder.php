@@ -252,15 +252,19 @@ class fcPayOneOrder extends fcPayOneOrder_parent
      * Checks address database for receiving a address matching to response
      * 
      * @param  array $aResponse
+     * @param  string $sStreet
+     * @param  string $sStreetNr
+     * @param  string $sUserId
      * @return mixed
      */
-    public function fcpoGetAddressIdByResponse($aResponse, $sStreet, $sStreetNr) 
+    public function fcpoGetAddressIdByResponse($aResponse, $sStreet, $sStreetNr, $sUserId)
     {
         $sQuery = " SELECT
                         oxid
                     FROM
                         oxaddress
                     WHERE
+                        oxuserid = {$this->_oFcpoDb->quote($sUserId)} AND
                         oxfname = {$this->_oFcpoDb->quote($aResponse['add_paydata[shipping_firstname]'])} AND
                         oxlname = {$this->_oFcpoDb->quote($aResponse['add_paydata[shipping_lastname]'])} AND
                         oxstreet = {$this->_oFcpoDb->quote($sStreet)} AND

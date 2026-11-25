@@ -921,12 +921,87 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
         $sSecret = $oTestObject->fcpoGetSecret();
         $sSecondSecret = $oTestObject->fcpoGetSecret();
         $sMode = substr(sprintf('%o', fileperms($sDataDir . 'secret')), -4);
+        $aTmpFiles = glob($sDataDir . 'secret.*');
 
         $this->_removeDir($sDataDir);
 
         $this->assertEquals(64, strlen($sSecret));
         $this->assertEquals($sSecret, $sSecondSecret);
         $this->assertEquals('0600', $sMode);
+        $this->assertEquals(array(), $aTmpFiles);
+    }
+
+    /**
+     * Testing fcpoGetSecret returns an existing secret
+     */
+    public function testFcpoGetSecret_KeepsExistingSecret()
+    {
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+        mkdir($sDataDir, 0700);
+        file_put_contents($sDataDir . 'secret', "someExistingSecret\n");
+
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sDataDir . 'module');
+        $sSecret = $oTestObject->fcpoGetSecret();
+
+        $this->_removeDir($sDataDir);
+
+        $this->assertEquals('someExistingSecret', $sSecret);
+    }
+
+    /**
+     * Testing fcpoGetSecret throws an exception if the secret cannot be created
+     */
+    public function testFcpoGetSecret_DirectoryNotWritable()
+    {
+        $sDataDir = sys_get_temp_dir() . '/fcpo_data_' . uniqid() . '/';
+        mkdir($sDataDir, 0500);
+
+        $oTestObject = $this->_getDataDirTestObject($sDataDir, $sDataDir . 'module');
+
+        $sMessage = '';
+        try {
+            $oTestObject->fcpoGetSecret();
+        } catch (Exception $oEx) {
+            $sMessage = $oEx->getMessage();
+        }
+
+        chmod($sDataDir, 0700);
+        $this->_removeDir($sDataDir);
+
+        $this->assertStringContainsString('Could not create the file', $sMessage);
+    }
+
+    /**
+     * Testing fcpoGetBNPLDeviceToken creates a random id once per session
+     */
+    public function testFcpoGetBNPLDeviceToken_GeneratesIdOncePerSession()
+    {
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->with('fcpoBNPLDeviceId')->will($this->returnValue(null));
+        $oHelper->expects($this->any())->method('fcpoGenerateUUIDv4')->will($this->returnValue('someUUID'));
+        $oHelper->expects($this->once())->method('fcpoSetSessionVariable')->with('fcpoBNPLDeviceId', 'someUUID');
+        $oHelper->expects($this->never())->method('fcpoGetSession');
+
+        $oTestObject = oxNew('fcPayOneViewConf');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('somePartner_someMerchant_someUUID', $oTestObject->fcpoGetBNPLDeviceToken('somePartner', 'someMerchant'));
+    }
+
+    /**
+     * Testing fcpoGetBNPLDeviceToken uses the id from the session
+     */
+    public function testFcpoGetBNPLDeviceToken_UsesIdFromSession()
+    {
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->with('fcpoBNPLDeviceId')->will($this->returnValue('storedUUID'));
+        $oHelper->expects($this->never())->method('fcpoGenerateUUIDv4');
+        $oHelper->expects($this->never())->method('fcpoSetSessionVariable');
+
+        $oTestObject = oxNew('fcPayOneViewConf');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('somePartner_someMerchant_storedUUID', $oTestObject->fcpoGetBNPLDeviceToken('somePartner', 'someMerchant'));
     }
 
     /**

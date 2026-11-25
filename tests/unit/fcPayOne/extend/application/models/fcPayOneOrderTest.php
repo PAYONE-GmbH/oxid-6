@@ -195,12 +195,16 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
      */
     public function test_fcpoGetAddressIdByResponse_Coverage() 
     {
-        $oTestObject = $this->getMock('fcPayOneOrder', array('_fcpoGetIdByCode'));
-        $oTestObject->expects($this->any())->method('_fcpoGetIdByCode')->will($this->returnValue('someId'));
+        $oTestObject = $this->getMock('fcPayOneOrder', array('fcpoGetIdByCode'));
+        $oTestObject->expects($this->any())->method('fcpoGetIdByCode')->will($this->returnValue('someId'));
 
         $oMockDatabase = $this->getMock('oxDb', array('GetOne', 'quote'));
-        $oMockDatabase->expects($this->any())->method('GetOne')->will($this->returnValue('someAddressId'));
-        $oMockDatabase->expects($this->any())->method('quote')->will($this->returnValue('someValue'));
+        $oMockDatabase->expects($this->once())->method('GetOne')
+            ->with($this->stringContains("oxuserid = 'someUserId' AND"))
+            ->will($this->returnValue('someAddressId'));
+        $oMockDatabase->expects($this->any())->method('quote')->will($this->returnCallback(function ($sValue) {
+            return "'" . $sValue . "'";
+        }));
 
         $this->invokeSetAttribute($oTestObject, '_oFcpoDb', $oMockDatabase);
 
@@ -211,7 +215,7 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
         $aMockResponse['add_paydata[shipping_zip]'] = 'someZip';
         $aMockResponse['add_paydata[shipping_country]'] = 'someCountry';
 
-        $this->assertEquals('someAddressId', $oTestObject->fcpoGetAddressIdByResponse($aMockResponse, 'someStreet', 'someStreetNr'));
+        $this->assertEquals('someAddressId', $oTestObject->fcpoGetAddressIdByResponse($aMockResponse, 'someStreet', 'someStreetNr', 'someUserId'));
     }
 
     /**

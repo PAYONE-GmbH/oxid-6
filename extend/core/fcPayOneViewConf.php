@@ -965,6 +965,7 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
      * It is created on first use.
      *
      * @return string
+     * @throws Exception
      */
     public function fcpoGetSecret()
     {
@@ -973,16 +974,29 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
 
         if (!is_file($sFile)) {
             $this->fcpoCreateDataDir($sDir);
-            // mode x only creates the file if it does not exist, so parallel requests keep the same secret
-            $oFile = @fopen($sFile, 'x');
+            // The secret is written to a temporary file first and then linked to its final name.
+            // So other requests never read a partly written file, and link() fails if a parallel
+            // request was faster, which keeps the secret of that request.
+            $sTmpFile = $sFile . '.' . bin2hex(random_bytes(8));
+            $oFile = @fopen($sTmpFile, 'x');
             if ($oFile) {
+                chmod($sTmpFile, 0600);
                 fwrite($oFile, bin2hex(random_bytes(32)));
                 fclose($oFile);
-                chmod($sFile, 0600);
+                @link($sTmpFile, $sFile);
+                unlink($sTmpFile);
             }
         }
 
-        return trim((string) file_get_contents($sFile));
+        $sSecret = '';
+        if (is_file($sFile)) {
+            $sSecret = trim((string) file_get_contents($sFile));
+        }
+        if ($sSecret === '') {
+            throw new Exception('Could not create the file ' . $sFile . ', please check the permissions of ' . $sDir);
+        }
+
+        return $sSecret;
     }
 
     /**
@@ -1018,13 +1032,20 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
         return (bool) preg_match('/^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(pem|crt|cer|key|key\.pw)$/i', $sFilename);
     }
 
+    /**
+     * Returns the device token for the Payla snippet. It contains a random id,
+     * which is generated once per session and kept there.
+     *
+     * @param string $sPaylaPartnerId
+     * @param string $sPartnerMerchantId
+     * @return string
+     */
     public function fcpoGetBNPLDeviceToken($sPaylaPartnerId,$sPartnerMerchantId)
     {
-        $oSession = $this->_oFcpoHelper->fcpoGetSession();
-        $sUUIDv4 = $oSession->getId();
+        $sUUIDv4 = $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoBNPLDeviceId');
         if (empty($sUUIDv4)) {
             $sUUIDv4 = $this->_oFcpoHelper->fcpoGenerateUUIDv4();
-            $oSession->setId($sUUIDv4);
+            $this->_oFcpoHelper->fcpoSetSessionVariable('fcpoBNPLDeviceId', $sUUIDv4);
         }
 
         return $sPaylaPartnerId . "_" . $sPartnerMerchantId . "_" . $sUUIDv4;

@@ -117,7 +117,10 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $sPaymentId = $this->_oFcpoHelper->fcpoGetSessionVariable('paymentid');
         $blIsRedirectPayment = fcPayOnePayment::fcIsPayOneRedirectType($sPaymentId);
 
-        if ($this->fcpoIsFcposuccessPresent() && $this->fcpoIsPresaveOrder()) {
+        // Amazon Pay returns to the success url after confirming the order at Amazon,
+        // the order is created and authorized afterwards, so there is no saved order yet
+        $blIsAmazonPay = ($sPaymentId == 'fcpoamazonpay');
+        if (!$blIsAmazonPay && $this->fcpoIsFcposuccessPresent() && $this->fcpoIsPresaveOrder()) {
             $blValidCheckout = true;
             $sOrderId = $this->_oFcpoHelper->fcpoGetSessionVariable('sess_challenge');
             /** @var \OxidEsales\Eshop\Application\Model\Order $oOrder */

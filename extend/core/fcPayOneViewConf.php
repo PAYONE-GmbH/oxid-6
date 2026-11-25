@@ -334,13 +334,19 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
     }
 
     /**
-     * Returns if amazonpay is active and though button can be displayed
+     * Returns if amazonpay is active and configured and though button can be displayed
      *
      * @return bool
      */
     public function fcpoCanDisplayAmazonPayButton()
     {
-        return fcpopaymenthelper::getInstance()->isPaymentMethodActive('fcpoamazonpay');
+        if (fcpopaymenthelper::getInstance()->isPaymentMethodActive('fcpoamazonpay') === false) {
+            return false;
+        }
+        if ($this->fcpoGetAmazonPaySellerId() == '' || $this->fcpoGetAmazonPayClientId() == '') {
+            return false;
+        }
+        return true;
     }
 
     /**

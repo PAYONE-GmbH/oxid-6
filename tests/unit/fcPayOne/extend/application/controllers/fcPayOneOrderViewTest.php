@@ -107,8 +107,68 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneOrderView extends Oxi
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
         
         $mResponse = $mExpect = $oTestObject->execute();
-        
+
         $this->assertEquals($mExpect, $mResponse);
+    }
+
+    /**
+     * Testing execute on the return to the success url without a saved order
+     *
+     * @param  void
+     * @return void
+     */
+    public function test_execute_SuccessUrlWithoutSavedOrder()
+    {
+        $oTestObject = $this->getMock('fcPayOneOrderView', array('_fcpoMandateAcceptanceNeeded', 'fcpoIsPresaveOrder', 'fcpoIsFcposuccessPresent'));
+        $oTestObject->expects($this->any())->method('_fcpoMandateAcceptanceNeeded')->will($this->returnValue(true));
+        $oTestObject->expects($this->any())->method('fcpoIsPresaveOrder')->will($this->returnValue(true));
+        $oTestObject->expects($this->any())->method('fcpoIsFcposuccessPresent')->will($this->returnValue(true));
+
+        $oMockOrder = $this->getMock('oxOrder', array('load'));
+        $oMockOrder->expects($this->any())->method('load')->will($this->returnValue(false));
+
+        $oMockUtilsView = $this->getMock('oxUtilsView', array('addErrorToDisplay'));
+        $oMockUtilsView->expects($this->once())->method('addErrorToDisplay');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValueMap(array(
+            array('paymentid', 'fcpopaydirekt'),
+            array('sess_challenge', 'someOrderId'),
+        )));
+        $oHelper->expects($this->any())->method('getFactoryObject')->will($this->returnValue($oMockOrder));
+        $oHelper->expects($this->any())->method('fcpoGetUtilsView')->will($this->returnValue($oMockUtilsView));
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue(oxRegistry::getLang()));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('basket', $oTestObject->execute());
+
+        $this->wrapAssertStringContainsString('Order not found.', $this->exceptionLogHelper->getExceptionLogFileContent());
+        $this->exceptionLogHelper->clearExceptionLogFile();
+    }
+
+    /**
+     * Testing execute on the return of Amazon Pay to the success url, the order is created afterwards
+     *
+     * @param  void
+     * @return void
+     */
+    public function test_execute_AmazonPaySuccessUrl()
+    {
+        $oTestObject = $this->getMock('fcPayOneOrderView', array('_fcpoMandateAcceptanceNeeded', 'fcpoIsPresaveOrder', 'fcpoIsFcposuccessPresent'));
+        $oTestObject->expects($this->any())->method('_fcpoMandateAcceptanceNeeded')->will($this->returnValue(true));
+        $oTestObject->expects($this->any())->method('fcpoIsPresaveOrder')->will($this->returnValue(true));
+        $oTestObject->expects($this->any())->method('fcpoIsFcposuccessPresent')->will($this->returnValue(true));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValueMap(array(
+            array('paymentid', 'fcpoamazonpay'),
+            array('sess_challenge', 'someOrderId'),
+        )));
+        $oHelper->expects($this->never())->method('getFactoryObject');
+        $oHelper->expects($this->never())->method('fcpoGetUtilsView');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertNull($oTestObject->execute());
     }
 
     /**

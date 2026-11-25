@@ -56,7 +56,7 @@
     </script>
     <script src="https://x.klarnacdn.net/kp/lib/v1/api.js" async></script>
     [{else}]
-        [{if !$oViewConf->fcpoIsApplePay()}]
+        [{if !$oViewConf->fcpoIsApplePay() && !$oViewConf->fcpoAmazonLoginSessionActive()}]
         <script type="text/javascript">
             window.addEventListener("load", function(){
                 var orderForm = document.getElementById('orderConfirmAgbBottom');
@@ -71,7 +71,7 @@
 [{else}]
     [{assign var="sFcPoTemplatePath" value=$oViewConf->fcpoGetActiveThemePath()|cat:'/fcpo_nosalutation_order.tpl'}]
     [{include file=$oViewConf->fcpoGetAbsModuleTemplateFrontendPath($sFcPoTemplatePath)}]
-    [{if !$oViewConf->fcpoIsApplePay()}]
+    [{if !$oViewConf->fcpoIsApplePay() && !$oViewConf->fcpoAmazonLoginSessionActive()}]
     <script type="text/javascript">
         window.addEventListener("load", function(){
             var orderForm = document.getElementById('orderConfirmAgbBottom');

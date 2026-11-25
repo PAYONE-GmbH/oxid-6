@@ -363,7 +363,8 @@ class fcPayOneOrder extends fcPayOneOrder_parent
 
     /**
      * On the return from a payment provider the delivery address hash is not part of the
-     * success url (length limit), it is taken from session instead
+     * success url (length limit), it is taken from session instead. This applies to the
+     * return after a saved order as well as to Amazon Pay, where the order is created after the return.
      *
      * @param \OxidEsales\Eshop\Application\Model\User $oUser
      * @return int
@@ -371,7 +372,8 @@ class fcPayOneOrder extends fcPayOneOrder_parent
     public function validateDeliveryAddress($oUser)
     {
         $sRequestMD5 = $this->_oFcpoHelper->fcpoGetRequestParameter('sDeliveryAddressMD5');
-        if ($this->_isRedirectAfterSave() && empty($sRequestMD5)) {
+        $blIsSuccessReturn = (bool) $this->_oFcpoHelper->fcpoGetRequestParameter('fcposuccess');
+        if ($blIsSuccessReturn && empty($sRequestMD5)) {
             $_GET['sDeliveryAddressMD5'] = (string) $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoDeliveryAddressMD5');
         }
 

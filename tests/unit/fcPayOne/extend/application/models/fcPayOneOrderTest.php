@@ -2783,4 +2783,54 @@ class Unit_fcPayOne_Extend_Application_Models_fcPayOneOrder extends OxidTestCase
 
         $this->assertFalse($oTestObject->fcpoGetShadowBasket());
     }
+
+    /**
+     * Data provider for test_validateDeliveryAddress_DeliveryMD5
+     *
+     * @return array
+     */
+    public function provideDeliveryMD5Cases()
+    {
+        return array(
+            'return to success url' => array('1', null, 'sessionHash'),
+            'return to success url with hash in url' => array('1', 'requestHash', null),
+            'no return to success url' => array(null, null, null),
+        );
+    }
+
+    /**
+     * Testing validateDeliveryAddress takes the delivery address hash from session on the return to the success url
+     *
+     * @dataProvider provideDeliveryMD5Cases
+     * @param string|null $sFcpoSuccess
+     * @param string|null $sRequestMD5
+     * @param string|null $sExpectedGetValue
+     */
+    public function test_validateDeliveryAddress_DeliveryMD5($sFcpoSuccess, $sRequestMD5, $sExpectedGetValue)
+    {
+        unset($_GET['sDeliveryAddressMD5']);
+
+        $oTestObject = $this->getMock('fcPayOneOrder', array('getDelAddressInfo'));
+        $oTestObject->expects($this->any())->method('getDelAddressInfo')->will($this->returnValue(null));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetRequestParameter')->will($this->returnValueMap(array(
+            array('fcposuccess', $sFcpoSuccess),
+            array('sDeliveryAddressMD5', $sRequestMD5),
+        )));
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->will($this->returnValueMap(array(
+            array('fcpoDeliveryAddressMD5', 'sessionHash'),
+        )));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $oMockUser = $this->getMock('oxUser', array('getEncodedDeliveryAddress'));
+        $oMockUser->expects($this->any())->method('getEncodedDeliveryAddress')->will($this->returnValue('sessionHash'));
+
+        $oTestObject->validateDeliveryAddress($oMockUser);
+
+        $sGetValue = isset($_GET['sDeliveryAddressMD5']) ? $_GET['sDeliveryAddressMD5'] : null;
+        unset($_GET['sDeliveryAddressMD5']);
+
+        $this->assertSame($sExpectedGetValue, $sGetValue);
+    }
 }

@@ -208,18 +208,73 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
      * @throws exception
      */
     public function test_fcpoCanDisplayAmazonPayButton_Coverage() {
+        $this->assertTrue($this->_fcpoCanDisplayAmazonPayButton(true, 'someSellerId', 'someClientId'));
+    }
+
+    /**
+     * Button is not displayed if the payment is inactive
+     *
+     * @return void
+     */
+    public function test_fcpoCanDisplayAmazonPayButton_Inactive() {
+        $this->assertFalse($this->_fcpoCanDisplayAmazonPayButton(false, 'someSellerId', 'someClientId'));
+    }
+
+    /**
+     * Button is not displayed without seller id
+     *
+     * @return void
+     */
+    public function test_fcpoCanDisplayAmazonPayButton_NoSellerId() {
+        $this->assertFalse($this->_fcpoCanDisplayAmazonPayButton(true, '', 'someClientId'));
+    }
+
+    /**
+     * Button is not displayed without client id
+     *
+     * @return void
+     */
+    public function test_fcpoCanDisplayAmazonPayButton_NoClientId() {
+        $this->assertFalse($this->_fcpoCanDisplayAmazonPayButton(true, 'someSellerId', null));
+    }
+
+    /**
+     * Calls fcpoCanDisplayAmazonPayButton with the given payment state and configuration
+     *
+     * @param bool $blActive
+     * @param string|null $sSellerId
+     * @param string|null $sClientId
+     * @return bool
+     */
+    protected function _fcpoCanDisplayAmazonPayButton($blActive, $sSellerId, $sClientId) {
         fcpopaymenthelper::destroyInstance();
 
         $oPaymentHelper = $this->getMockBuilder(fcpopaymenthelper::class)->disableOriginalConstructor()->getMock();
-        $oPaymentHelper->method('isPaymentMethodActive')->willReturn(true);
+        $oPaymentHelper->method('isPaymentMethodActive')->willReturn($blActive);
 
         UtilsObject::setClassInstance(fcpopaymenthelper::class, $oPaymentHelper);
 
+        $oMockConfig = $this->getMock('oxConfig', array('getConfigParam'));
+        $aConfig = array(
+            'sFCPOAmazonPaySellerId' => $sSellerId,
+            'sFCPOAmazonPayClientId' => $sClientId,
+        );
+        $oMockConfig->method('getConfigParam')->willReturnCallback(function ($sName) use ($aConfig) {
+            return $aConfig[$sName];
+        });
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->method('fcpoGetConfig')->willReturn($oMockConfig);
+
         $oTestObject = oxNew('fcPayOneViewConf');
-        $this->assertEquals(true, $oTestObject->fcpoCanDisplayAmazonPayButton());
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $blResult = $oTestObject->fcpoCanDisplayAmazonPayButton();
 
         UtilsObject::resetClassInstances();
         fcpopaymenthelper::destroyInstance();
+
+        return $blResult;
     }
 
     /**

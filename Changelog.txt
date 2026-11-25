@@ -18,6 +18,9 @@ Bug Fixes
 
 Secure payments: PAYONE Secure Invoice and the BNPL payments (secure invoice, installment, direct debit) are only offered if their PAYONE portal ID and key are configured. Before, the payment page sent requests with an empty portal ID.
 Requests: The module version (solution_version) is sent with every request, not only with the first one of a page call.
+Amazon Pay: The Amazon Pay buttons are only shown if the Amazon seller ID and client ID have been fetched from PAYONE in the configuration.
+Amazon Pay: The order is submitted only after the order has been confirmed at Amazon. Before, the first order attempt failed because the authorization was sent without a reference.
+Amazon Pay: With "presave order" active, the return from Amazon no longer ends with the message about a manipulated checkout.
 
 ==1.13.2==
 

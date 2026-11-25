@@ -4,7 +4,7 @@ Changes
 
 TransactionStatus: $aWhitelistForwarded in config.ipwhitelist.php now has to contain the IP addresses of your own proxies or load balancers (REMOTE_ADDR). The sender IP is then taken from the X-Forwarded-For header and checked against $aWhitelist. If you have entered PAYONE IPs in $aWhitelistForwarded, move them to $aWhitelist and enter the IPs of your proxies instead.
 TransactionStatus forwarding: The TLS certificates of the forwarding targets are verified now.
-Apple Pay: Certificate and key filenames have to end with .pem, .crt, .cer or .key and are always located in the cert directory of the module. Paths to other directories are no longer accepted. If such a path is configured, Apple Pay is not available until the filename of a file in the cert directory is entered.
+Apple Pay: Certificate and key filenames have to end with .pem, .crt, .cer, .key or .key.pw and are always located in the cert directory of the module. Paths to other directories are no longer accepted. If such a path is configured, Apple Pay is not available until the filename of a file in the cert directory is entered.
 SEPA mandate download: Guests can download the mandate of their order within the session of the order.
 File storage: Apple Pay certificates and keys, SEPA mandates and the lock file of the status forwarding are stored in var/fcpayone/ in the shop root (outside of the source directory). Existing files are moved there from the module directory on first access. The web server needs write access to var/.
 TransactionStatus forwarding: statusforward.php accepts web requests only from the shop itself (status.php and the transaction log in admin). Use the command line (php statusforward.php) for cron jobs.

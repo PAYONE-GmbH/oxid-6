@@ -1015,7 +1015,7 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
             return false;
         }
 
-        return (bool) preg_match('/^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(pem|crt|cer|key)$/i', $sFilename);
+        return (bool) preg_match('/^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(pem|crt|cer|key|key\.pw)$/i', $sFilename);
     }
 
     public function fcpoGetBNPLDeviceToken($sPaylaPartnerId,$sPartnerMerchantId)

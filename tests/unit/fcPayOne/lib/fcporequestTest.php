@@ -83,4 +83,52 @@ class Unit_fcPayOne_Lib_fcporequest extends OxidTestCase
 
         $this->assertEquals('someValue', $this->invokeMethod($oTestObject, '_fcpoGetLoggableParameters', array('someValue')));
     }
+
+    /**
+     * Returns the request for sendRequestGenericPayment which keeps the token session variable of the success url
+     *
+     * @param array $aTokenSessionVariables
+     * @return fcporequest
+     */
+    protected function _getGenericPaymentTestObject(&$aTokenSessionVariables)
+    {
+        $oBasket = $this->getMock('oxBasket', array('getPrice'));
+        $oBasket->expects($this->any())->method('getPrice')->willReturn(oxNew('oxPrice'));
+
+        $oSession = $this->getMock('oxSession', array('getBasket'));
+        $oSession->expects($this->any())->method('getBasket')->willReturn($oBasket);
+
+        $oHelper = $this->getMock('fcpohelper', array('fcpoGetSession'));
+        $oHelper->expects($this->any())->method('fcpoGetSession')->willReturn($oSession);
+
+        $oTestObject = $this->getMock('fcporequest', array('send', '_addRedirectUrls', '_fcpoAddBasketItemsFromSession'));
+        $oTestObject->expects($this->any())->method('send')->willReturn(array());
+        $oTestObject->expects($this->any())->method('_addRedirectUrls')->willReturnCallback(
+            function ($sAbortClass, $sRefNr, $sRedirectFunction, $sToken, $sDeliveryMD5, $blAddAmazonLogoff, $sTokenSessionVariable) use (&$aTokenSessionVariables) {
+                $aTokenSessionVariables[] = $sTokenSessionVariable;
+            }
+        );
+
+        $oProperty = new \ReflectionProperty('fcporequest', '_oFcpoHelper');
+        $oProperty->setAccessible(true);
+        $oProperty->setValue($oTestObject, $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing sendRequestGenericPayment only creates the PayPal Express token for "setexpresscheckout"
+     */
+    public function testSendRequestGenericPayment_PayPalExpressToken()
+    {
+        $aTokenSessionVariables = array();
+
+        $oTestObject = $this->_getGenericPaymentTestObject($aTokenSessionVariables);
+        $oTestObject->sendRequestGenericPayment(fcpopaypalhelper::PPE_V2_EXPRESS);
+
+        $oTestObject = $this->_getGenericPaymentTestObject($aTokenSessionVariables);
+        $oTestObject->sendRequestGenericPayment(fcpopaypalhelper::PPE_V2_EXPRESS, 'someWorkorderId');
+
+        $this->assertEquals(array('fcpoPayPalExpressToken', ''), $aTokenSessionVariables);
+    }
 }

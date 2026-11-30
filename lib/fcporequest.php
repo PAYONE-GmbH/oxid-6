@@ -779,11 +779,12 @@ class fcpoRequest extends oxSuperCfg
      * @param string|false $sToken
      * @param string|false $sDeliveryMD5
      * @param bool $blAddAmazonLogoff
+     * @param string $sTokenSessionVariable
      * @return void
      */
-    protected function _addRedirectUrls($sAbortClass, $sRefNr = false, $sRedirectFunction = false, $sToken = false, $sDeliveryMD5 = false, $blAddAmazonLogoff = false)
+    protected function _addRedirectUrls($sAbortClass, $sRefNr = false, $sRedirectFunction = false, $sToken = false, $sDeliveryMD5 = false, $blAddAmazonLogoff = false, $sTokenSessionVariable = 'fcpoSuccessToken')
     {
-        $this->addParameter('successurl', fcporedirecthelper::getInstance()->getSuccessUrl($sRefNr, $sRedirectFunction, $sToken, $sDeliveryMD5));
+        $this->addParameter('successurl', fcporedirecthelper::getInstance()->getSuccessUrl($sRefNr, $sRedirectFunction, $sToken, $sDeliveryMD5, $sTokenSessionVariable));
         $this->addParameter('backurl', fcporedirecthelper::getInstance()->getCancelUrl($sAbortClass));
         $this->addParameter('errorurl', fcporedirecthelper::getInstance()->getErrorUrl($sAbortClass, $blAddAmazonLogoff));
     }
@@ -2357,7 +2358,14 @@ class fcpoRequest extends oxSuperCfg
         if ($sPaymentType == fcpopaypalhelper::PPE_V2_EXPRESS) {
             $sRedirectFuntion = 'fcpoHandlePayPalExpressV2';
         }
-        $this->_addRedirectUrls('basket', false, $sRedirectFuntion);
+
+        // PayPal keeps the return urls of "setexpresscheckout" for the whole order,
+        // so the token of this url must not be replaced by later requests
+        $sTokenSessionVariable = 'fcpoPayPalExpressToken';
+        if ($sWorkorderId !== false) {
+            $sTokenSessionVariable = '';
+        }
+        $this->_addRedirectUrls('basket', false, $sRedirectFuntion, false, false, false, $sTokenSessionVariable);
 
         return $this->send();
     }

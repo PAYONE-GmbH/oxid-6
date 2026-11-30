@@ -849,8 +849,80 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneOrderView extends Oxi
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
         
         $mResponse = $mExpect = $this->invokeMethod($oTestObject, '_handlePayPalExpressCall', [fcpopaypalhelper::PPE_EXPRESS]);
-        
+
         $this->assertEquals($mExpect, $mResponse);
+    }
+
+    /**
+     * Returns the order view for _handlePayPalExpressCall with the given session and request token
+     *
+     * @param array $aSession
+     * @param string|null $sRequestToken
+     * @param array $aRedirects
+     * @return fcPayOneOrderView
+     */
+    protected function _getPayPalExpressRetryTestObject(&$aSession, $sRequestToken, &$aRedirects)
+    {
+        $oMockUtils = $this->getMock('oxUtils', array('redirect'));
+        $oMockUtils->expects($this->any())->method('redirect')->willReturnCallback(function ($sUrl) use (&$aRedirects) {
+            $aRedirects[] = $sUrl;
+        });
+
+        $oHelper = $this->getMock('fcpohelper', array('fcpoGetSessionVariable', 'fcpoDeleteSessionVariable', 'fcpoGetRequestParameter', 'fcpoGetUtils'));
+        $oHelper->expects($this->any())->method('fcpoGetSessionVariable')->willReturnCallback(function ($sName) use (&$aSession) {
+            return isset($aSession[$sName]) ? $aSession[$sName] : null;
+        });
+        $oHelper->expects($this->any())->method('fcpoDeleteSessionVariable')->willReturnCallback(function ($sName) use (&$aSession) {
+            unset($aSession[$sName]);
+        });
+        $oHelper->expects($this->any())->method('fcpoGetRequestParameter')->willReturnMap(array(array('fcpotoken', $sRequestToken)));
+        $oHelper->expects($this->any())->method('fcpoGetUtils')->willReturn($oMockUtils);
+
+        $oTestObject = oxNew('fcPayOneOrderView');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing _handlePayPalExpressCall redirects to the stored success url after the return from PayPal
+     */
+    public function test__handlePayPalExpressCall_RetryReturnFromPayPal()
+    {
+        $aSession = array(
+            'fcpoPayPalExpressToken' => 'someToken',
+            'blFcpoPayonePayPalExpressRetry' => true,
+            'blFcpoPayonePayPalSuccessUrl' => 'someSuccessUrl',
+        );
+        $aRedirects = array();
+        $oTestObject = $this->_getPayPalExpressRetryTestObject($aSession, 'someToken', $aRedirects);
+
+        $this->invokeMethod($oTestObject, '_handlePayPalExpressCall', [fcpopaypalhelper::PPE_V2_EXPRESS]);
+
+        $this->assertEquals(array('someSuccessUrl'), $aRedirects);
+        $this->assertEquals(array(), $aSession);
+    }
+
+    /**
+     * Testing _handlePayPalExpressCall does not redirect to the stored success url without the token
+     */
+    public function test__handlePayPalExpressCall_RetryWithoutToken()
+    {
+        $aSession = array(
+            'fcpoPayPalExpressToken' => 'someToken',
+            'blFcpoPayonePayPalExpressRetry' => true,
+            'blFcpoPayonePayPalSuccessUrl' => 'someSuccessUrl',
+        );
+        $aRedirects = array();
+
+        foreach (array(null, 'otherToken') as $sRequestToken) {
+            $oTestObject = $this->_getPayPalExpressRetryTestObject($aSession, $sRequestToken, $aRedirects);
+            $this->invokeMethod($oTestObject, '_handlePayPalExpressCall', [fcpopaypalhelper::PPE_V2_EXPRESS]);
+        }
+
+        $this->assertEquals(array(), $aRedirects);
+        $this->assertEquals('someToken', $aSession['fcpoPayPalExpressToken']);
+        $this->assertEquals('someSuccessUrl', $aSession['blFcpoPayonePayPalSuccessUrl']);
     }
     
     

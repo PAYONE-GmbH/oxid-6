@@ -63,9 +63,12 @@ class fcporedirecthelperTest extends OxidTestCase
     }
 
     /**
-     * Testing getSuccessUrl adds the token and keeps the delivery address hash in session
+     * Returns a helper mock which keeps the session variables in $aSession
+     *
+     * @param array $aSession
+     * @return fcpohelper
      */
-    public function testGetSuccessUrl_TokenAndDeliveryAddressHash()
+    protected function getHelperWithSession(&$aSession)
     {
         $oSession = $this->getMockBuilder(\OxidEsales\Eshop\Core\Session::class)->disableOriginalConstructor()->getMock();
         $oSession->method('sid')->willReturn('');
@@ -73,7 +76,6 @@ class fcporedirecthelperTest extends OxidTestCase
         $oConfig = $this->getMockBuilder(\OxidEsales\Eshop\Core\Config::class)->disableOriginalConstructor()->getMock();
         $oConfig->method('getCurrentShopUrl')->willReturn('shopURL');
 
-        $aSession = array();
         $oHelper = $this->getMockBuilder(fcpohelper::class)->disableOriginalConstructor()->getMock();
         $oHelper->method('fcpoGetRequestParameter')->willReturn(null);
         $oHelper->method('fcpoGetSession')->willReturn($oSession);
@@ -85,19 +87,66 @@ class fcporedirecthelperTest extends OxidTestCase
             $aSession[$sName] = $mValue;
         });
 
-        UtilsObject::setClassInstance(fcpohelper::class, $oHelper);
+        return $oHelper;
+    }
+
+    /**
+     * Testing getSuccessUrl adds a new token for every url and keeps the delivery address hash in session
+     */
+    public function testGetSuccessUrl_TokenAndDeliveryAddressHash()
+    {
+        $aSession = array();
+        UtilsObject::setClassInstance(fcpohelper::class, $this->getHelperWithSession($aSession));
 
         $oClassToTest = new fcporedirecthelper();
         $sResult = $oClassToTest->getSuccessUrl('testRefNr', false, 'someStoken', 'someDeliveryHash');
+        $sFirstToken = $aSession['fcpoSuccessToken'];
         $sSecondResult = $oClassToTest->getSuccessUrl('testRefNr', false, 'someStoken', 'someDeliveryHash');
 
         UtilsObject::resetClassInstances();
 
-        $this->assertEquals(32, strlen($aSession['fcpoSuccessToken']));
-        $this->assertStringContainsString('&fcpotoken=' . $aSession['fcpoSuccessToken'], $sResult);
-        $this->assertEquals($sResult, $sSecondResult);
+        $this->assertEquals(32, strlen($sFirstToken));
+        $this->assertStringContainsString('&fcpotoken=' . $sFirstToken, $sResult);
+        $this->assertNotEquals($sFirstToken, $aSession['fcpoSuccessToken']);
+        $this->assertStringContainsString('&fcpotoken=' . $aSession['fcpoSuccessToken'], $sSecondResult);
         $this->assertStringNotContainsString('someDeliveryHash', $sResult);
         $this->assertEquals('someDeliveryHash', $aSession['fcpoDeliveryAddressMD5']);
+    }
+
+    /**
+     * Testing getSuccessUrl saves the token in the given session variable
+     */
+    public function testGetSuccessUrl_OtherTokenSessionVariable()
+    {
+        $aSession = array('fcpoSuccessToken' => 'someToken');
+        UtilsObject::setClassInstance(fcpohelper::class, $this->getHelperWithSession($aSession));
+
+        $oClassToTest = new fcporedirecthelper();
+        $sResult = $oClassToTest->getSuccessUrl(false, 'someFunction', false, false, 'someTokenVariable');
+
+        UtilsObject::resetClassInstances();
+
+        $this->assertEquals('someToken', $aSession['fcpoSuccessToken']);
+        $this->assertEquals(32, strlen($aSession['someTokenVariable']));
+        $this->assertStringContainsString('&fcpotoken=' . $aSession['someTokenVariable'], $sResult);
+    }
+
+    /**
+     * Testing getSuccessUrl without token
+     */
+    public function testGetSuccessUrl_WithoutToken()
+    {
+        $aSession = array('fcpoSuccessToken' => 'someToken');
+        UtilsObject::setClassInstance(fcpohelper::class, $this->getHelperWithSession($aSession));
+
+        $oClassToTest = new fcporedirecthelper();
+        $sResult = $oClassToTest->getSuccessUrl(false, 'someFunction', false, false, '');
+
+        UtilsObject::resetClassInstances();
+
+        $this->assertStringNotContainsString('fcpotoken', $sResult);
+        $this->assertStringContainsString('&fnc=someFunction', $sResult);
+        $this->assertEquals(array('fcpoSuccessToken' => 'someToken'), $aSession);
     }
 
     public function testDestroyInstance()

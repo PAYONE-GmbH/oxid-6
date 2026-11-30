@@ -404,11 +404,14 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
     }
 
     /**
+     * Returns the url the PayPal button leads to after the approval.
+     * It is shown in the page, so it is created without token.
+     *
      * @return string
      */
     public function fcpoGetPayPalExpressSuccessUrl()
     {
-        return fcporedirecthelper::getInstance()->getSuccessUrl(false, 'fcpoHandlePayPalExpressV2');
+        return fcporedirecthelper::getInstance()->getSuccessUrl(false, 'fcpoHandlePayPalExpressV2', false, false, '');
     }
 
     /**
@@ -977,14 +980,19 @@ class fcPayOneViewConf extends fcPayOneViewConf_parent
             // The secret is written to a temporary file first and then linked to its final name.
             // So other requests never read a partly written file, and link() fails if a parallel
             // request was faster, which keeps the secret of that request.
+            // Some file systems (e.g. SMB mounts) do not support links, then the file is renamed.
             $sTmpFile = $sFile . '.' . bin2hex(random_bytes(8));
             $oFile = @fopen($sTmpFile, 'x');
             if ($oFile) {
                 chmod($sTmpFile, 0600);
                 fwrite($oFile, bin2hex(random_bytes(32)));
                 fclose($oFile);
-                @link($sTmpFile, $sFile);
-                unlink($sTmpFile);
+                if (!@link($sTmpFile, $sFile) && !is_file($sFile)) {
+                    @rename($sTmpFile, $sFile);
+                }
+                if (is_file($sTmpFile)) {
+                    unlink($sTmpFile);
+                }
             }
         }
 

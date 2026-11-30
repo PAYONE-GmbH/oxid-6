@@ -563,7 +563,16 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
      */
     protected function _handlePayPalExpressCall($sPaymentId)
     {
-        if ($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalExpressRetry') === true && !empty($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl'))) {
+        // Only a return from PayPal to the url of "setexpresscheckout" contains this token.
+        // The url of the PayPal button in the shop is created without token.
+        $sSessToken = (string) $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoPayPalExpressToken');
+        $sRequestToken = (string) $this->_oFcpoHelper->fcpoGetRequestParameter('fcpotoken');
+        $blReturnFromPayPal = ($sSessToken !== '' && hash_equals($sSessToken, $sRequestToken));
+        if ($blReturnFromPayPal) {
+            $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoPayPalExpressToken');
+        }
+
+        if ($blReturnFromPayPal && $this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalExpressRetry') === true && !empty($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl'))) {
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('blFcpoPayonePayPalExpressRetry');
             $sRedirectUrl = $this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl');
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('blFcpoPayonePayPalSuccessUrl');

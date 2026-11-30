@@ -749,7 +749,10 @@ class Unit_fcPayOne_Extend_Core_fcPayOneViewConf extends OxidTestCase
         $expected = "successUrl";
 
         $oRedirectHelper = $this->getMockBuilder(fcporedirecthelper::class)->disableOriginalConstructor()->getMock();
-        $oRedirectHelper->method('getSuccessUrl')->willReturn($expected);
+        $oRedirectHelper->expects($this->once())
+            ->method('getSuccessUrl')
+            ->with(false, 'fcpoHandlePayPalExpressV2', false, false, '')
+            ->willReturn($expected);
 
         UtilsObject::setClassInstance(fcporedirecthelper::class, $oRedirectHelper);
 

@@ -1,10 +1,10 @@
-==Unreleased==
+==1.14.0==
 
 Changes
 
 TransactionStatus: $aWhitelistForwarded in config.ipwhitelist.php now has to contain the IP addresses of your own proxies or load balancers (REMOTE_ADDR). The sender IP is then taken from the X-Forwarded-For header and checked against $aWhitelist. If you have entered PAYONE IPs in $aWhitelistForwarded, move them to $aWhitelist and enter the IPs of your proxies instead.
 TransactionStatus forwarding: The TLS certificates of the forwarding targets are verified now.
-Apple Pay: Certificate and key filenames have to end with .pem, .crt, .cer, .key or .key.pw and are always located in the cert directory of the module. Paths to other directories are no longer accepted. If such a path is configured, Apple Pay is not available until the filename of a file in the cert directory is entered.
+Apple Pay: Certificate and key filenames have to end with .pem, .crt, .cer, .key or .key.pw and are always located in var/fcpayone/cert/ in the shop root. Paths to other directories are no longer accepted. If such a path is configured, Apple Pay is not available until the filename of a file in this directory is entered.
 SEPA mandate download: Guests can download the mandate of their order within the session of the order.
 File storage: Apple Pay certificates and keys, SEPA mandates and the lock file of the status forwarding are stored in var/fcpayone/ in the shop root (outside of the source directory). Existing files are moved there from the module directory on first access. The web server needs write access to var/.
 TransactionStatus forwarding: statusforward.php accepts web requests only from the shop itself (status.php and the transaction log in admin). Use the command line (php statusforward.php) for cron jobs.
@@ -24,6 +24,11 @@ Requests: The module version (solution_version) is sent with every request, not 
 Amazon Pay: The Amazon Pay buttons are only shown if the Amazon seller ID and client ID have been fetched from PAYONE in the configuration.
 Amazon Pay: The order is submitted only after the order has been confirmed at Amazon. Before, the first order attempt failed because the authorization was sent without a reference.
 Amazon Pay: With "presave order" active, the return from Amazon no longer ends with the message about a manipulated checkout.
+Redirect payments: Back/forward browser navigation during payment redirects leads back to the order review page, the presaved order is cancelled.
+
+Maintenance
+
+Tested with OXID eShop 6.5.5
 
 ==1.13.2==
 

@@ -104,7 +104,7 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneThankyouView extends 
 
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
 
-        $sExpect = 'http://www.someshopurl.org/modules/fc/fcpayone/download.php?id=someId&uid=someUserId';
+        $sExpect = 'http://www.someshopurl.org/modules/fc/fcpayone/download.php?id=someId';
         
         $this->assertEquals($sExpect, $oTestObject->fcpoGetMandatePdfUrl());
     }
@@ -191,7 +191,7 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneThankyouView extends 
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
         $this->invokeSetAttribute($oTestObject, '_oFcpoDb', $oMockDatabase);
         
-        $sExpect = 'http://www.someurl.org/somepdf.pdf&uid=someUserId';
+        $sExpect = 'http://www.someurl.org/somepdf.pdf';
         
         $this->assertEquals($sExpect, $oTestObject->fcpoGetMandatePdfUrl());
     }
@@ -312,6 +312,69 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneThankyouView extends 
 
         $this->assertEquals(true, $oTestObject->_fcpoDetermineAmazonOrder());
     }
-    
-    
+
+    /**
+     * Returns thankyou view mock with given user password and order
+     *
+     * @param string|null $sPassword null for no user
+     * @param object $oHelper
+     * @return fcPayOneThankyouView
+     */
+    protected function _getMandateOrderTestObject($sPassword, $oHelper)
+    {
+        $oUser = null;
+        if ($sPassword !== null) {
+            $oUser = oxNew('oxUser');
+            $oUser->oxuser__oxpassword = new oxField($sPassword);
+        }
+
+        $oMockOrder = $this->getMock('oxOrder', array('getId'));
+        $oMockOrder->expects($this->any())->method('getId')->will($this->returnValue('someOrderId'));
+
+        $oTestObject = $this->getMock('fcPayOneThankyouView', array('getUser', 'getOrder'));
+        $oTestObject->expects($this->any())->method('getUser')->will($this->returnValue($oUser));
+        $oTestObject->expects($this->any())->method('getOrder')->will($this->returnValue($oMockOrder));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing _fcpoSetMandateOrderId remembers the order of a guest
+     */
+    public function test__fcpoSetMandateOrderId_Guest()
+    {
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->once())->method('fcpoDeleteSessionVariable')->with('sFcpoMandateOrderId');
+        $oHelper->expects($this->once())->method('fcpoSetSessionVariable')->with('sFcpoMandateOrderId', 'someOrderId');
+
+        $oTestObject = $this->_getMandateOrderTestObject('', $oHelper);
+        $this->invokeMethod($oTestObject, '_fcpoSetMandateOrderId');
+    }
+
+    /**
+     * Testing _fcpoSetMandateOrderId does not remember the order of a customer account
+     */
+    public function test__fcpoSetMandateOrderId_CustomerAccount()
+    {
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->once())->method('fcpoDeleteSessionVariable')->with('sFcpoMandateOrderId');
+        $oHelper->expects($this->never())->method('fcpoSetSessionVariable');
+
+        $oTestObject = $this->_getMandateOrderTestObject('somePasswordHash', $oHelper);
+        $this->invokeMethod($oTestObject, '_fcpoSetMandateOrderId');
+    }
+
+    /**
+     * Testing _fcpoSetMandateOrderId without user
+     */
+    public function test__fcpoSetMandateOrderId_NoUser()
+    {
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->once())->method('fcpoDeleteSessionVariable')->with('sFcpoMandateOrderId');
+        $oHelper->expects($this->never())->method('fcpoSetSessionVariable');
+
+        $oTestObject = $this->_getMandateOrderTestObject(null, $oHelper);
+        $this->invokeMethod($oTestObject, '_fcpoSetMandateOrderId');
+    }
 }

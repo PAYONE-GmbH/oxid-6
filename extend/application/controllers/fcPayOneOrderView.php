@@ -117,7 +117,10 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $sPaymentId = $this->_oFcpoHelper->fcpoGetSessionVariable('paymentid');
         $blIsRedirectPayment = fcPayOnePayment::fcIsPayOneRedirectType($sPaymentId);
 
-        if ($this->fcpoIsFcposuccessPresent() && $this->fcpoIsPresaveOrder()) {
+        // Amazon Pay returns to the success url after confirming the order at Amazon,
+        // the order is created and authorized afterwards, so there is no saved order yet
+        $blIsAmazonPay = ($sPaymentId == 'fcpoamazonpay');
+        if (!$blIsAmazonPay && $this->fcpoIsFcposuccessPresent() && $this->fcpoIsPresaveOrder()) {
             $blValidCheckout = true;
             $sOrderId = $this->_oFcpoHelper->fcpoGetSessionVariable('sess_challenge');
             /** @var \OxidEsales\Eshop\Application\Model\Order $oOrder */
@@ -317,11 +320,6 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
     {
         $oUser = $this->_oFcpoHelper->getFactoryObject("oxUser");
 
-        $sUserId = $this->_fcpoGetIdByUserName($aResponse['add_paydata[email]']);
-        if ($sUserId) {
-            $oUser->load($sUserId);
-        }
-
         list($sStreet, $sStreetNr) = $this->_fcpoSplitAddress($aResponse['add_paydata[shipping_street]']);
         $sAddInfo = '';
         if(array_key_exists('add_paydata[shipping_addressaddition]', $aResponse)) {
@@ -343,7 +341,8 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $oUser->oxuser__oxcountryid = new oxField($this->_fcpoGetIdByCode($aResponse['add_paydata[shipping_country]']));        
         $oUser->oxuser__oxstateid = new oxField('');
 
-        if ($oUser->save()) {
+        // like the guest checkout of the shop, an existing guest account with this email is replaced and not reused
+        if ($oUser->createUser()) {
             $oUser->addToGroup("oxidnotyetordered");
             $oUser->fcpoUnsetGroups();
         }
@@ -406,11 +405,6 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
 
         $sEmailIdent = 'add_paydata[email]';
 
-        $sUserId = $this->_fcpoGetIdByUserName($aResponse[$sEmailIdent]);
-        if ($sUserId) {
-            $oUser->load($sUserId);
-        }
-
         list($sStreet, $sStreetNr) = $this->_fcpoFetchStreetAndNumber($aResponse);
         $sAddInfo = '';
         if(array_key_exists('add_paydata[shipping_addressaddition]', $aResponse)) {
@@ -437,7 +431,8 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
         $oUser->oxuser__oxstateid = new oxField('');
         $oUser->oxuser__oxfon = new oxField($sTelephone);
 
-        if ($oUser->save()) {
+        // like the guest checkout of the shop, an existing guest account with this email is replaced and not reused
+        if ($oUser->createUser()) {
             $oUser->addToGroup("oxidnotyetordered");
             $oUser->fcpoUnsetGroups();
         }
@@ -487,7 +482,7 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
      * @return void
      */
     protected function _fcpoCreateExpressDelAddress($aResponse, $sUserId) {
-        if ($sAddressId = $this->_fcpoGetExistingPayPalAddressId($aResponse)) {
+        if ($sAddressId = $this->_fcpoGetExistingPayPalAddressId($aResponse, $sUserId)) {
             $this->_oFcpoHelper->fcpoSetSessionVariable("deladrid", $sAddressId);
         }
         else {
@@ -568,7 +563,16 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
      */
     protected function _handlePayPalExpressCall($sPaymentId)
     {
-        if ($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalExpressRetry') === true && !empty($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl'))) {
+        // Only a return from PayPal to the url of "setexpresscheckout" contains this token.
+        // The url of the PayPal button in the shop is created without token.
+        $sSessToken = (string) $this->_oFcpoHelper->fcpoGetSessionVariable('fcpoPayPalExpressToken');
+        $sRequestToken = (string) $this->_oFcpoHelper->fcpoGetRequestParameter('fcpotoken');
+        $blReturnFromPayPal = ($sSessToken !== '' && hash_equals($sSessToken, $sRequestToken));
+        if ($blReturnFromPayPal) {
+            $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoPayPalExpressToken');
+        }
+
+        if ($blReturnFromPayPal && $this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalExpressRetry') === true && !empty($this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl'))) {
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('blFcpoPayonePayPalExpressRetry');
             $sRedirectUrl = $this->_oFcpoHelper->fcpoGetSessionVariable('blFcpoPayonePayPalSuccessUrl');
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('blFcpoPayonePayPalSuccessUrl');
@@ -778,14 +782,15 @@ class fcPayOneOrderView extends fcPayOneOrderView_parent {
      * Searches an existing addressid by extracting response of payone
      * 
      * @param  array $aResponse
+     * @param  string $sUserId
      * @return mixed
      */
-    protected function _fcpoGetExistingPayPalAddressId($aResponse) 
+    protected function _fcpoGetExistingPayPalAddressId($aResponse, $sUserId)
     {
         list($sStreet, $sStreetNr) = $this->_fcpoSplitAddress($aResponse['add_paydata[shipping_street]']);
 
         $oOrder = $this->_oFcpoHelper->getFactoryObject('oxOrder');
-        $sAddressId = $oOrder->fcpoGetAddressIdByResponse($aResponse, $sStreet, $sStreetNr);
+        $sAddressId = $oOrder->fcpoGetAddressIdByResponse($aResponse, $sStreet, $sStreetNr, $sUserId);
 
         $mReturn = ($sAddressId) ? $sAddressId : false;
 

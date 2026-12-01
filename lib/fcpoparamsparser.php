@@ -82,16 +82,30 @@ class fcpoparamsparser
             '%%KLARNA_ORDER%%',
         );
 
+        $sContainerId = 'klarna_widget_combined_container';
+        if (isset($aParams['payment_container_id']) && preg_match('/^[A-Za-z0-9_-]+$/', $aParams['payment_container_id'])) {
+            $sContainerId = $aParams['payment_container_id'];
+        }
+
+        $sPaymentCategory = '';
+        $aAllowedCategories = array('pay_later', 'pay_over_time', 'direct_debit', 'pay_now');
+        if (isset($aParams['payment_category']) && in_array($aParams['payment_category'], $aAllowedCategories, true)) {
+            $sPaymentCategory = $aParams['payment_category'];
+        }
+
+        // keeps the values valid inside the quoted JS strings of the widget snippet
+        $iJsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+
         $aKlarnaWidgetReplace = array(
             $sClientToken,
-            $aParams['payment_container_id'],
-            $aParams['payment_category'],
-            json_encode($aCustomer, JSON_UNESCAPED_UNICODE),
-            json_encode($aBilling, JSON_UNESCAPED_UNICODE),
-            json_encode($aShipping, JSON_UNESCAPED_UNICODE),
-            json_encode($aPurchase, JSON_UNESCAPED_UNICODE),
-            json_encode($aOrderlines, JSON_UNESCAPED_UNICODE),
-            json_encode($aOrder, JSON_UNESCAPED_UNICODE),
+            $sContainerId,
+            $sPaymentCategory,
+            json_encode($aCustomer, $iJsonFlags),
+            json_encode($aBilling, $iJsonFlags),
+            json_encode($aShipping, $iJsonFlags),
+            json_encode($aPurchase, $iJsonFlags),
+            json_encode($aOrderlines, $iJsonFlags),
+            json_encode($aOrder, $iJsonFlags),
         );
 
         $sKlarnaWidgetJS = file_get_contents($this->_fcpoGetKlarnaWidgetPath());

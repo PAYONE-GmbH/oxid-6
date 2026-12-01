@@ -75,7 +75,6 @@ class fcPayOneBasketView extends fcPayOneBasketView_parent
         $sMessage = $this->_oFcpoHelper->fcpoGetRequestParameter('fcpoerror');
         if ($sMessage) {
             $oLang = $this->_oFcpoHelper->fcpoGetLang();
-            $sMessage = urldecode($sMessage);
             $sMessage = $oLang->translateString($sMessage);
             $mReturn = $sMessage;
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('payerrortext');
@@ -94,7 +93,14 @@ class fcPayOneBasketView extends fcPayOneBasketView_parent
      */
     protected function _fcpoCheckForAmazonLogoff()  {
         $sAmzAction = $this->_oFcpoHelper->fcpoGetRequestParameter('fcpoamzaction');
-        if ($sAmzAction == 'logoff') {
+        if ($sAmzAction != 'logoff' || !$this->_oFcpoHelper->fcpoGetSessionVariable('sAmazonLoginAccessToken')) {
+            return;
+        }
+
+        // the logoff links carry the session token, the error url of PAYONE has no room for it (length limit)
+        $oSession = $this->_oFcpoHelper->fcpoGetSession();
+        $blIsErrorReturn = ($this->_oFcpoHelper->fcpoGetRequestParameter('type') == 'error');
+        if ($oSession->checkSessionChallenge() || $blIsErrorReturn) {
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('sAmazonLoginAccessToken');
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoAmazonWorkorderId');
             $this->_oFcpoHelper->fcpoDeleteSessionVariable('fcpoAmazonReferenceId');

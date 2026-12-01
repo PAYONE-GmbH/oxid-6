@@ -779,11 +779,12 @@ class fcpoRequest extends oxSuperCfg
      * @param string|false $sToken
      * @param string|false $sDeliveryMD5
      * @param bool $blAddAmazonLogoff
+     * @param string $sTokenSessionVariable
      * @return void
      */
-    protected function _addRedirectUrls($sAbortClass, $sRefNr = false, $sRedirectFunction = false, $sToken = false, $sDeliveryMD5 = false, $blAddAmazonLogoff = false)
+    protected function _addRedirectUrls($sAbortClass, $sRefNr = false, $sRedirectFunction = false, $sToken = false, $sDeliveryMD5 = false, $blAddAmazonLogoff = false, $sTokenSessionVariable = 'fcpoSuccessToken')
     {
-        $this->addParameter('successurl', fcporedirecthelper::getInstance()->getSuccessUrl($sRefNr, $sRedirectFunction, $sToken, $sDeliveryMD5));
+        $this->addParameter('successurl', fcporedirecthelper::getInstance()->getSuccessUrl($sRefNr, $sRedirectFunction, $sToken, $sDeliveryMD5, $sTokenSessionVariable));
         $this->addParameter('backurl', fcporedirecthelper::getInstance()->getCancelUrl($sAbortClass));
         $this->addParameter('errorurl', fcporedirecthelper::getInstance()->getErrorUrl($sAbortClass, $blAddAmazonLogoff));
     }
@@ -2357,7 +2358,14 @@ class fcpoRequest extends oxSuperCfg
         if ($sPaymentType == fcpopaypalhelper::PPE_V2_EXPRESS) {
             $sRedirectFuntion = 'fcpoHandlePayPalExpressV2';
         }
-        $this->_addRedirectUrls('basket', false, $sRedirectFuntion);
+
+        // PayPal keeps the return urls of "setexpresscheckout" for the whole order,
+        // so the token of this url must not be replaced by later requests
+        $sTokenSessionVariable = 'fcpoPayPalExpressToken';
+        if ($sWorkorderId !== false) {
+            $sTokenSessionVariable = '';
+        }
+        $this->_addRedirectUrls('basket', false, $sRedirectFuntion, false, false, false, $sTokenSessionVariable);
 
         return $this->send();
     }
@@ -2427,9 +2435,11 @@ class fcpoRequest extends oxSuperCfg
         $aResponse = $this->send();
 
         if ($aPositions && $aResponse && array_key_exists('status', $aResponse) !== false && $aResponse['status'] == 'APPROVED') {
+            $oDb = oxDb::getDb();
             foreach ($aPositions as $sOrderArtId => $aPos) {
-                $sQuery = "UPDATE oxorderarticles SET fcpocapturedamount = fcpocapturedamount + {$aPos['amount']} WHERE oxid = '{$sOrderArtId}'";
-                oxDb::getDb()->Execute($sQuery);
+                $sAmount = sprintf('%F', (float) $aPos['amount']);
+                $sQuery = "UPDATE oxorderarticles SET fcpocapturedamount = fcpocapturedamount + {$sAmount} WHERE oxid = " . $oDb->quote($sOrderArtId);
+                $oDb->Execute($sQuery);
             }
         }
 
@@ -2578,7 +2588,8 @@ class fcpoRequest extends oxSuperCfg
                         $sQuery = "UPDATE oxorder SET fcpodiscountdebited = 1 WHERE oxid = '{$oOrder->getId()}'";
                         break;
                     default:
-                        $sQuery = "UPDATE oxorderarticles SET fcpodebitedamount = fcpodebitedamount + {$aPos['amount']} WHERE oxid = '{$sOrderArtId}'";
+                        $sAmount = sprintf('%F', (float) $aPos['amount']);
+                        $sQuery = "UPDATE oxorderarticles SET fcpodebitedamount = fcpodebitedamount + {$sAmount} WHERE oxid = " . oxDb::getDb()->quote($sOrderArtId);
                         break;
                 }
                 oxDb::getDb()->Execute($sQuery);
@@ -2816,7 +2827,7 @@ class fcpoRequest extends oxSuperCfg
         $sPostUrl =  escapeshellarg($aUrlArray['scheme'] . "://" . $aUrlArray['host'] . $aUrlArray['path']);
         $sPostData = escapeshellarg($aUrlArray['query']);
 
-        $sCommand = $sCurlPath . " -m 45 -k -d \"" . $sPostData . "\" " . $sPostUrl;
+        $sCommand = $sCurlPath . " -m 45 -d " . $sPostData . " " . $sPostUrl;
         $iSysOut = -1;
         $sTemp = exec($sCommand, $aResponse, $iSysOut);
         if ($iSysOut != 0) {
@@ -2910,7 +2921,7 @@ class fcpoRequest extends oxSuperCfg
             return $aOutput;
         }
 
-        $sResponse = serialize($aOutput);
+        $sResponse = serialize($this->_fcpoGetLoggableParameters($aOutput));
         $this->_logRequest($sResponse, $aOutput['status']);
 
         return $aOutput;
@@ -2960,11 +2971,35 @@ class fcpoRequest extends oxSuperCfg
         return $aOutput;
     }
 
+    /**
+     * Returns the parameters for the api log, access key and account or card data are shortened
+     *
+     * @param array $aParameters
+     * @return array
+     */
+    protected function _fcpoGetLoggableParameters($aParameters)
+    {
+        if (!is_array($aParameters)) {
+            return $aParameters;
+        }
+
+        $aShortenedParams = array('iban', 'bic', 'bankaccount', 'bankcode', 'pseudocardpan', 'truncatedcardpan', 'cardpan');
+        foreach ($aParameters as $sName => $mValue) {
+            if ($sName === 'key' || $sName === 'cardcvc2' || $sName === 'cardexpiredate') {
+                $aParameters[$sName] = '***';
+            } elseif (in_array($sName, $aShortenedParams, true) && is_string($mValue)) {
+                $aParameters[$sName] = '***' . substr($mValue, -4);
+            }
+        }
+
+        return $aParameters;
+    }
+
     protected function _logRequest($sResponse, $sStatus = '')
     {
         $oConfig = $this->getConfig();
         $oDb = oxDb::getDb();
-        $sRequest = serialize($this->_aParameters);
+        $sRequest = serialize($this->_fcpoGetLoggableParameters($this->_aParameters));
         $sQuery = " INSERT INTO fcporequestlog (
                         FCPO_REFNR, FCPO_REQUESTTYPE, FCPO_RESPONSESTATUS, FCPO_REQUEST, FCPO_RESPONSE, FCPO_PORTALID, FCPO_AID
                     ) VALUES (
@@ -3137,8 +3172,10 @@ class fcpoRequest extends oxSuperCfg
             $this->removeParameter('solution_version');
         }
 
-        $sPath = 'modules/fc/fcpayone/mandates/' . $sMandateIdentification . '.pdf';
-        $sDestinationFile = getShopBasePath() . $sPath;
+        $oViewConf = oxNew('oxViewConfig');
+        $sMandateDir = $oViewConf->fcpoGetDataDirPath() . 'mandates/';
+        $oViewConf->fcpoCreateDataDir($sMandateDir);
+        $sDestinationFile = $sMandateDir . basename($sMandateIdentification) . '.pdf';
 
         $aOptions = array(
             'http' => array(
@@ -3153,6 +3190,7 @@ class fcpoRequest extends oxSuperCfg
             file_put_contents($sDestinationFile, $oContent);
 
             if (file_exists($sDestinationFile)) {
+                chmod($sDestinationFile, 0600);
                 $sExists = $oDb->GetOne("SELECT oxorderid FROM fcpopdfmandates WHERE oxorderid = " . $oDb->quote($sOrderId) . " LIMIT 1");
                 if (!$sExists) {
                     $sQuery = "INSERT INTO fcpopdfmandates (OXORDERID, FCPO_FILENAME) VALUES (" . $oDb->quote($sOrderId) . ", " . $oDb->quote(basename($sDestinationFile)) . ")";

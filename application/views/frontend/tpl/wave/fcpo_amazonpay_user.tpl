@@ -35,7 +35,7 @@
             <div class="panel-heading"><h3 class="panel-title">[{oxmultilang ident="FCPO_AMAZON_SELECT_ADDRESS"}]</h3></div>
             <div class="panel-body">
                 <div id="addressBookWidgetDiv"></div>
-                <a href="index.php?cl=basket&fcpoamzaction=logoff">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
+                <a href="index.php?cl=basket&fcpoamzaction=logoff&stoken=[{$oViewConf->getSessionChallengeToken()}]">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
             </div>
         </div>
         <script>
@@ -101,7 +101,7 @@
                             method: 'POST',
                             type: 'POST',
                             dataType: 'text',
-                            data: { paymentid: "fcpoamazonpay", action: "get_amazon_reference_details", params: formParams },
+                            data: { paymentid: "fcpoamazonpay", action: "get_amazon_reference_details", params: formParams, stoken: '[{$oViewConf->getSessionChallengeToken()}]' },
                             success: function(Response) {
                                 userNextStepButtons.each(function () {
                                     this.removeAttribute('disabled');

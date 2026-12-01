@@ -420,7 +420,7 @@ class fcpayone_order extends fcpayone_admindetails
             $sFilename = $oOrder->fcpoGetMandateFilename();
 
             if ($sFilename) {
-                $sPath = getShopBasePath() . 'modules/fc/fcpayone/mandates/' . $sFilename;
+                $sPath = $this->getViewConfig()->fcpoGetDataFilePath('mandates', basename($sFilename));
 
                 if (!$this->_oFcpoHelper->fcpoFileExists($sPath)) {
                     $this->_redownloadMandate($sFilename);

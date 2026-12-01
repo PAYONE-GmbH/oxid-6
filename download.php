@@ -21,7 +21,6 @@
 set_time_limit(0);
 ini_set('memory_limit', '1024M');
 ini_set('log_errors', 1);
-ini_set('error_log', 'error.log');
 
 include_once dirname(__FILE__) . "/../../../bootstrap.php";
 
@@ -66,59 +65,58 @@ class fcPayOneMandateDownload extends oxUBase
      *
      * @param $sMandateFilename
      * @param $sOrderId
+     * @param $sMode
      * @param $sPaymentId
      */
-    protected function _redownloadMandate($sMandateFilename, $sOrderId, $sPaymentId)
+    protected function _redownloadMandate($sMandateFilename, $sOrderId, $sMode, $sPaymentId)
     {
         $sMandateIdentification = str_replace('.pdf', '', $sMandateFilename);
-        $oPayment = oxNew('oxPayment');
-        $oPayment->load($sPaymentId);
-        $sMode = $oPayment->fcpoGetOperationMode();
+        if (!$sMode) {
+            $oPayment = oxNew('oxPayment');
+            $oPayment->load($sPaymentId);
+            $sMode = $oPayment->fcpoGetOperationMode();
+        }
 
         $oPORequest = oxNew('fcporequest');
         $oPORequest->sendRequestGetFile($sOrderId, $sMandateIdentification, $sMode);
     }
 
     /**
-     * Returns user id which has been sent directly as param
-     * or fetch userid from other sources
+     * Return query for fetching mandate mandatory information.
+     * Logged in users get the mandates of their own orders, guests only
+     * the mandate of the order they just finished in this session.
      *
      * @param void
-     * @return mixed
-     */
-    protected function _fcpoGetUserId()
-    {
-        $sUserId = $this->_oFcpoHelper->fcpoGetRequestParameter('uid');
-        $oUser = $this->getUser();
-        if ($oUser) {
-            $sUserId = $oUser->getId();
-        }
-
-        return $sUserId;
-    }
-
-    /**
-     * Return query for fetching mandate mandatory information
-     *
-     * @param void
-     * @return string
+     * @return string empty if no mandate can be offered
      */
     protected function _fcpoGetMandateQuery()
     {
+        $oDb = oxDb::getDb();
         $sOrderId = $this->_oFcpoHelper->fcpoGetRequestParameter('id');
-        $sUserId = $this->_fcpoGetUserId();
+        $oUser = $this->getUser();
 
-        $sWhere = "
-            b.oxuserid = ".oxDb::getDb()->quote($sUserId)."
-        ";
-        $sOrderBy = "
-            ORDER BY
-                b.oxorderdate DESC        
-        ";
-        if ($sOrderId) {
+        if ($oUser) {
             $sWhere = "
-                b.oxid = ".oxDb::getDb()->quote($sOrderId)." AND
-                b.oxuserid = ".oxDb::getDb()->quote($sUserId)."
+                b.oxuserid = ".$oDb->quote($oUser->getId())."
+            ";
+            $sOrderBy = "
+                ORDER BY
+                    b.oxorderdate DESC
+            ";
+            if ($sOrderId) {
+                $sWhere = "
+                    b.oxid = ".$oDb->quote($sOrderId)." AND
+                    b.oxuserid = ".$oDb->quote($oUser->getId())."
+                ";
+                $sOrderBy = "";
+            }
+        } else {
+            $sGuestOrderId = $this->_oFcpoHelper->fcpoGetSessionVariable('sFcpoMandateOrderId');
+            if (!$sGuestOrderId || ($sOrderId && $sOrderId !== $sGuestOrderId)) {
+                return '';
+            }
+            $sWhere = "
+                b.oxid = ".$oDb->quote($sGuestOrderId)."
             ";
             $sOrderBy = "";
         }
@@ -147,23 +145,29 @@ class fcPayOneMandateDownload extends oxUBase
      */
     protected function _fcpoMandateDownloadAction()
     {
-        $oDb = oxDb::getDb();
         $sQuery = $this->_fcpoGetMandateQuery();
-        $aResult = $oDb->GetRow($sQuery);
-
-        if (!is_array($aResult)) {
+        if (!$sQuery) {
             echo 'Permission denied!';
             return;
         }
 
-        $sFilename = (string) $aResult[0];
-        $sOrderId = (string) $aResult[1];
-        $sPaymentId = (string) $aResult[2];
+        $oDb = oxDb::getDb();
+        $aResult = $oDb->GetRow($sQuery);
 
-        $sPath = getShopBasePath().'modules/fc/fcpayone/mandates/'.$sFilename;
+        if (empty($aResult) || empty($aResult[0])) {
+            echo 'Permission denied!';
+            return;
+        }
+
+        $sFilename = basename((string) $aResult[0]);
+        $sOrderId = (string) $aResult[1];
+        $sMode = (string) $aResult[2];
+        $sPaymentId = (string) $aResult[3];
+
+        $sPath = $this->getViewConfig()->fcpoGetDataFilePath('mandates', $sFilename);
 
         if(!file_exists($sPath)) {
-            $this->_redownloadMandate($sFilename, $sOrderId, $sPaymentId);
+            $this->_redownloadMandate($sFilename, $sOrderId, $sMode, $sPaymentId);
         }
 
         if(!file_exists($sPath)) {

@@ -58,6 +58,21 @@ class Unit_fcPayOne_Application_Models_fcporequestlog extends OxidTestCase
         
         $this->assertEquals($aMockData, $oTestObject->getArray($sMockData));
     }
-    
-    
+
+    /**
+     * Testing getRequestArray restores logged values but no objects
+     */
+    public function test_getRequestArray_NoObjects()
+    {
+        $oTestObject = oxNew('fcporequestlog');
+        $oTestObject->fcporequestlog__fcpo_request = new oxField(
+            serialize(array('request' => 'authorization', 'someObject' => new oxField('someValue'))),
+            oxField::T_RAW
+        );
+
+        $aResult = $oTestObject->getRequestArray();
+
+        $this->assertEquals('authorization', $aResult['request']);
+        $this->assertInstanceOf('__PHP_Incomplete_Class', $aResult['someObject']);
+    }
 }

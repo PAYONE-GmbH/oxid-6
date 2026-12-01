@@ -365,25 +365,20 @@ class fcpohelper extends oxBase
 
     /**
      * Method returns current module version
-     * 
-     * @param  void
-     * @return string
-     */
-    public static function fcpoGetStaticModuleVersion()
-    {
-       return '1.0.1';
-    }
-
-    /**
-     * Method returns current module version
      *
      * @param  void
      * @return string
      */
     public function fcpoGetModuleVersion()
     {
-        include_once __DIR__."/../metadata.php";
-        return $aModule['version'];
+        // the version is read once per request, metadata.php only defines $aModule when it is included
+        static $sModuleVersion = null;
+        if ($sModuleVersion === null) {
+            include __DIR__."/../metadata.php";
+            $sModuleVersion = $aModule['version'];
+        }
+
+        return $sModuleVersion;
     }
 
     /**

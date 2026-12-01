@@ -19,7 +19,7 @@
                 method: 'POST',
                 type: 'POST',
                 dataType: 'text',
-                data: { paymentid: "fcpoamazonpay", action: "confirm_amazon_pay_order", params: formParams },
+                data: { paymentid: "fcpoamazonpay", action: "confirm_amazon_pay_order", params: formParams, stoken: '[{$oViewConf->getSessionChallengeToken()}]' },
                 success: function (data) {
                     console.log('success triggering placeOrder');
                     confirmationFlow.success();

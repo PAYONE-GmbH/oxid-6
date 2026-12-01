@@ -27,7 +27,7 @@
                 <div id="walletWidgetDiv"></div>
             </ul>
             <ul>
-                <a href="index.php?cl=basket&fcpoamzaction=logoff">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
+                <a href="index.php?cl=basket&fcpoamzaction=logoff&stoken=[{$oViewConf->getSessionChallengeToken()}]">[{oxmultilang ident="FCPO_AMAZON_LOGOFF"}]</a>
             </ul>
         </div>
     </div>
@@ -56,7 +56,7 @@
                         method: 'POST',
                         type: 'POST',
                         dataType: 'text',
-                        data: { paymentid: "fcpoamazonpay", action: "get_amazon_reference_details", params: formParams },
+                        data: { paymentid: "fcpoamazonpay", action: "get_amazon_reference_details", params: formParams, stoken: '[{$oViewConf->getSessionChallengeToken()}]' },
                         success: function(Response) {
                             paymentNextStep.each(function () {
                                 this.removeAttribute('disabled');

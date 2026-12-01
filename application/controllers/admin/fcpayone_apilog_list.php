@@ -80,9 +80,10 @@ class fcpayone_apilog_list extends fcpayone_adminlist
     protected function _prepareWhereQuery( $aWhere, $sQ ) 
     {
         $sQ = parent::_prepareWhereQuery($aWhere, $sQ);
+        $oDb = oxDb::getDb();
         $sPortalId = $this->getPortalId();
         $sAid = $this->getSubAccountId();
-        return $sQ." AND fcporequestlog.fcpo_portalid = '{$sPortalId}' AND fcporequestlog.fcpo_aid = '{$sAid}' ";
+        return $sQ." AND fcporequestlog.fcpo_portalid = " . $oDb->quote($sPortalId) . " AND fcporequestlog.fcpo_aid = " . $oDb->quote($sAid) . " ";
     }
     
     

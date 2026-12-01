@@ -580,4 +580,366 @@ class Unit_fcPayOne_Application_Models_fcpayone_ajax extends OxidTestCase
 
         $this->assertStringContainsString('ERRORTEST', $sResult);
     }
+
+    /**
+     * Data provider for test__fcpoIsValidAplValidationUrl
+     *
+     * @return array
+     */
+    public function provideAplValidationUrls()
+    {
+        return array(
+            'apple gateway' => array('https://apple-pay-gateway.apple.com/paymentservices/startSession', true),
+            'apple gateway china' => array('https://cn-apple-pay-gateway.apple.com/paymentservices/paymentSession', true),
+            'apple domain' => array('https://apple.com/', true),
+            'uppercase' => array('HTTPS://APPLE-PAY-GATEWAY.APPLE.COM/paymentservices/startSession', true),
+            'http' => array('http://apple-pay-gateway.apple.com/paymentservices/startSession', false),
+            'ftp' => array('ftp://apple-pay-gateway.apple.com/paymentservices/startSession', false),
+            'other host' => array('https://www.example.com/paymentservices/startSession', false),
+            'apple as subdomain' => array('https://apple.com.example.com/', false),
+            'apple as suffix' => array('https://notapple.com/', false),
+            'with user' => array('https://user:pass@apple-pay-gateway.apple.com/', false),
+            'with port' => array('https://apple-pay-gateway.apple.com:8443/', false),
+            'without host' => array('/paymentservices/startSession', false),
+            'empty' => array('', false),
+            'null' => array(null, false),
+            'array' => array(array('https://apple-pay-gateway.apple.com/'), false),
+        );
+    }
+
+    /**
+     * Testing _fcpoIsValidAplValidationUrl with different urls
+     *
+     * @dataProvider provideAplValidationUrls
+     * @param mixed $mUrl
+     * @param bool $blExpected
+     */
+    public function test__fcpoIsValidAplValidationUrl($mUrl, $blExpected)
+    {
+        $oTestObject = oxNew('fcpayone_ajax');
+
+        $this->assertSame($blExpected, $this->invokeMethod($oTestObject, '_fcpoIsValidAplValidationUrl', array($mUrl)));
+    }
+
+    /**
+     * Testing fcpoAplCreateSession returns an error without further details if the validation url is not accepted
+     */
+    public function test_fcpoAplCreateSession_ValidationUrlNotAccepted()
+    {
+        $_SERVER['SERVER_NAME'] = 'shop.example.com';
+        $oTestObject = oxNew('fcpayone_ajax');
+
+        $oMockLang = $this->getMock('oxlang', array('translateString'));
+        $oMockLang->expects($this->any())->method('translateString')->will($this->returnValue('someTranslation'));
+
+        $oMockViewConfig = $this->getMock('oxviewconfig', array('fcpoGetCertDirPath'));
+        $oMockViewConfig->expects($this->any())->method('fcpoGetCertDirPath')->will($this->returnValue('/some/cert/dir/'));
+
+        $oMockConfig = $this->getMock('oxconfig', array('getConfigParam'));
+        $oMockConfig->expects($this->never())->method('getConfigParam');
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
+        $oHelper->expects($this->any())->method('fcpoGetViewConfig')->will($this->returnValue($oMockViewConfig));
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $sResponse = $oTestObject->fcpoAplCreateSession(json_encode(array('validationUrl' => 'https://www.example.com/paymentservices/startSession')));
+
+        $this->assertSame(
+            array('status' => 'ERROR', 'message' => 'someTranslation'),
+            json_decode($sResponse, true)
+        );
+
+        // the rejected url is logged, remove the entry so the test framework does not report it
+        $this->assertStringContainsString('invalid validation url', $this->exceptionLogHelper->getExceptionLogFileContent());
+        $this->exceptionLogHelper->clearExceptionLogFile();
+    }
+
+    /**
+     * Data provider for test_fcpoIsSessionTokenValid
+     *
+     * @return array
+     */
+    public function provideSessionTokenChecks()
+    {
+        return array(
+            'valid' => array(true, true),
+            'not valid' => array(false, false),
+        );
+    }
+
+    /**
+     * Testing fcpoIsSessionTokenValid passes the result of the session check
+     *
+     * @dataProvider provideSessionTokenChecks
+     * @param bool $blSessionCheck
+     * @param bool $blExpected
+     */
+    public function test_fcpoIsSessionTokenValid($blSessionCheck, $blExpected)
+    {
+        $oTestObject = oxNew('fcpayone_ajax');
+
+        $oMockSession = $this->getMock('oxSession', array('checkSessionChallenge'));
+        $oMockSession->expects($this->once())->method('checkSessionChallenge')->will($this->returnValue($blSessionCheck));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertSame($blExpected, $oTestObject->fcpoIsSessionTokenValid());
+    }
+
+    /**
+     * Testing fcpoTriggerKlarnaSessionStart sends the request and returns the widget
+     */
+    public function test_fcpoTriggerKlarnaSessionStart_WidgetReturned()
+    {
+        $oTestObject = $this->getMock('fcpayone_ajax', array('_fcpoUpdateUser', '_fcpoSetKlarnaSessionParams'));
+        $oTestObject->expects($this->once())->method('_fcpoUpdateUser');
+
+        $oMockRequest = $this->getMock('fcporequest', array('sendRequestKlarnaStartSession'));
+        $oMockRequest
+            ->expects($this->once())
+            ->method('sendRequestKlarnaStartSession')
+            ->will($this->returnValue(array('status' => 'OK', 'add_paydata[client_token]' => 'someToken')));
+
+        $oMockParamsParser = $this->getMock('fcpoparamsparser', array('fcpoGetKlarnaWidgetJS'));
+        $oMockParamsParser->expects($this->any())->method('fcpoGetKlarnaWidgetJS')->will($this->returnValue('someWidgetJs'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper
+            ->expects($this->any())
+            ->method('getFactoryObject')
+            ->will($this->returnValueMap(array(
+                array('fcporequest', $oMockRequest),
+                array('fcpoparamsparser', $oMockParamsParser),
+            )));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('someWidgetJs', $oTestObject->fcpoTriggerKlarnaSessionStart('fcpoklarna_invoice', '{}'));
+    }
+
+    /**
+     * Testing fcpoParseCalculation2Html passes the credit information url as encoded parameter
+     */
+    public function test_fcpoParseCalculation2Html_CreditInformationUrl()
+    {
+        $aMockCalculation = array(
+            'someIndex' => array(
+                'Months' => array(
+                    'someMonth' => array('rateDetails'),
+                ),
+                'StandardCreditInformationUrl' => 'https://payment.example.com/draft?trxId=123&type=pdf',
+            ),
+        );
+
+        $oTestObject = $this->getMock(
+            'fcpayone_ajax', array(
+            '_fcpoGetInsterestHiddenFields',
+            '_fcpoGetInsterestRadio',
+            '_fcpoGetInsterestLabel',
+            '_fcpoGetInsterestMonthDetail',
+            '_fcpoGetLightView',
+            )
+        );
+        $oTestObject->expects($this->any())->method('_fcpoGetInsterestHiddenFields')->will($this->returnValue(''));
+        $oTestObject->expects($this->any())->method('_fcpoGetInsterestRadio')->will($this->returnValue(''));
+        $oTestObject->expects($this->any())->method('_fcpoGetInsterestLabel')->will($this->returnValue(''));
+        $oTestObject->expects($this->any())->method('_fcpoGetInsterestMonthDetail')->will($this->returnValue(''));
+        $oTestObject->expects($this->any())->method('_fcpoGetLightView')->will($this->returnArgument(0));
+
+        $oMockLang = $this->getMock('oxlang', array('translateString'));
+        $oMockLang->expects($this->any())->method('translateString')->will($this->returnValue('someTranslation'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $sResponse = $oTestObject->fcpoParseCalculation2Html($aMockCalculation);
+
+        $this->assertStringContainsString(
+            'fcpopopup_content.php?resource=UnzerStandardCreditInformation&loadurl=' . urlencode('https://payment.example.com/draft?trxId=123&type=pdf'),
+            $sResponse
+        );
+        $this->assertStringNotContainsString('login=', $sResponse);
+    }
+
+    /**
+     * Testing fcpoRatepayCalculation passes duration and installment as numbers
+     */
+    public function test_fcpoRatepayCalculation_NumericValues()
+    {
+        $oMockRatePay = $this->getMock('fcporatepay', array('fcpoGetProfileData'));
+        $oMockRatePay->expects($this->any())->method('fcpoGetProfileData')->will($this->returnValue(array('OXPAYMENTID' => 'fcporp_installment')));
+        \OxidEsales\Eshop\Core\UtilsObject::setClassInstance('fcporatepay', $oMockRatePay);
+
+        $aMockResponse = array(
+            'status' => 'OK',
+            'add_paydata[annual-percentage-rate]' => '1',
+            'add_paydata[interest-amount]' => '1',
+            'add_paydata[amount]' => '100',
+            'add_paydata[number-of-rates]' => '3',
+            'add_paydata[rate]' => '34',
+            'add_paydata[payment-firstday]' => '28',
+            'add_paydata[interest-rate]' => '1',
+            'add_paydata[monthly-debit-interest]' => '1',
+            'add_paydata[last-rate]' => '34',
+            'add_paydata[service-charge]' => '0',
+            'add_paydata[total-amount]' => '102',
+        );
+
+        $oMockRequest = $this->getMock('fcporequest', array('sendRequestRatepayCalculation'));
+        $oMockRequest
+            ->expects($this->exactly(2))
+            ->method('sendRequestRatepayCalculation')
+            ->withConsecutive(
+                array('calculation-by-time', $this->callback(function ($aData) {
+                    return $aData['duration'] === 12;
+                })),
+                array('calculation-by-rate', $this->callback(function ($aData) {
+                    return $aData['installment'] === 25.5;
+                }))
+            )
+            ->will($this->returnValue($aMockResponse));
+
+        $oTestObject = $this->getMock('fcpayone_ajax', array('_generateTranslatedResultCode', '_parseRatepayRateDetails'));
+        $oTestObject->expects($this->any())->method('_generateTranslatedResultCode')->will($this->returnValue('someCode'));
+        $oTestObject->expects($this->any())->method('_parseRatepayRateDetails')->will($this->returnValue('someHtml'));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('getFactoryObject')->will($this->returnValue($oMockRequest));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $oTestObject->fcpoRatepayCalculation(json_encode(array(
+            'sPaymentMethodOxid' => 'someOxid',
+            'sMode' => 'runtime',
+            'iMonth' => '12 months',
+        )));
+        $oTestObject->fcpoRatepayCalculation(json_encode(array(
+            'sPaymentMethodOxid' => 'someOxid',
+            'sMode' => 'rate',
+            'iInstallment' => '25.5',
+        )));
+
+        \OxidEsales\Eshop\Core\UtilsObject::resetClassInstances();
+    }
+
+    /**
+     * Testing fcpoAplCreateSession returns an error if the stored key filename is not usable
+     */
+    public function test_fcpoAplCreateSession_KeyFilenameNotAccepted()
+    {
+        $_SERVER['SERVER_NAME'] = 'shop.example.com';
+        $oTestObject = oxNew('fcpayone_ajax');
+
+        $oMockLang = $this->getMock('oxlang', array('translateString'));
+        $oMockLang->expects($this->any())->method('translateString')->will($this->returnValue('someTranslation'));
+
+        $oMockViewConfig = $this->getMock('fcPayOneViewConf', array('fcpoGetCertDirPath'));
+        $oMockViewConfig->expects($this->any())->method('fcpoGetCertDirPath')->will($this->returnValue('/some/cert/dir/'));
+
+        $oMockConfig = $this->getMock('oxconfig', array('getConfigParam'));
+        $oMockConfig
+            ->expects($this->any())
+            ->method('getConfigParam')
+            ->will($this->returnCallback(function ($sName) {
+                $aConfig = array(
+                    'sFCPOAplMerchantId' => 'someMerchantId',
+                    'sFCPOAplCertificate' => 'merchant_id.pem',
+                    'sFCPOAplKey' => 'keys/merchant_id.key',
+                    'sFCPOAplPassword' => 'somePassword',
+                );
+                return isset($aConfig[$sName]) ? $aConfig[$sName] : null;
+            }));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetLang')->will($this->returnValue($oMockLang));
+        $oHelper->expects($this->any())->method('fcpoGetViewConfig')->will($this->returnValue($oMockViewConfig));
+        $oHelper->expects($this->any())->method('fcpoGetConfig')->will($this->returnValue($oMockConfig));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $sResponse = $oTestObject->fcpoAplCreateSession(json_encode(array(
+            'validationUrl' => 'https://apple-pay-gateway.apple.com/paymentservices/startSession'
+        )));
+
+        $this->assertSame(
+            array('status' => 'ERROR', 'message' => 'someTranslation'),
+            json_decode($sResponse, true)
+        );
+
+        // the stored filename is logged, remove the entry so the test framework does not report it
+        $this->assertStringContainsString('invalid certificate or key filename', $this->exceptionLogHelper->getExceptionLogFileContent());
+        $this->exceptionLogHelper->clearExceptionLogFile();
+    }
+
+    /**
+     * Returns fcpayone_ajax with given basket user
+     *
+     * @param object|null $oUser
+     * @return fcpayone_ajax
+     */
+    protected function _getUpdateUserTestObject($oUser)
+    {
+        $oMockBasket = $this->getMock('oxBasket', array('getUser'));
+        $oMockBasket->expects($this->any())->method('getUser')->will($this->returnValue($oUser));
+
+        $oMockSession = $this->getMock('oxSession', array('getBasket'));
+        $oMockSession->expects($this->any())->method('getBasket')->will($this->returnValue($oMockBasket));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
+
+        $oTestObject = oxNew('fcpayone_ajax');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        return $oTestObject;
+    }
+
+    /**
+     * Testing _fcpoUpdateUser only updates the given fields
+     */
+    public function test__fcpoUpdateUser_GivenFields()
+    {
+        $oMockUser = $this->getMock('oxUser', array('save'));
+        $oMockUser->expects($this->once())->method('save');
+        $oMockUser->oxuser__oxbirthdate = new oxField('1980-01-01');
+        $oMockUser->oxuser__oxfon = new oxField('0123 456');
+        $oMockUser->oxuser__fcpopersonalid = new oxField('someId');
+
+        $oTestObject = $this->_getUpdateUserTestObject($oMockUser);
+        $oTestObject->_fcpoUpdateUser(json_encode(array(
+            'telephone' => '0170 "123"',
+            'personalid' => 'undefined',
+        )));
+
+        $this->assertEquals('1980-01-01', $oMockUser->oxuser__oxbirthdate->value);
+        $this->assertEquals('0170 "123"', $oMockUser->oxuser__oxfon->rawValue);
+        $this->assertEquals('someId', $oMockUser->oxuser__fcpopersonalid->value);
+    }
+
+    /**
+     * Testing _fcpoUpdateUser keeps the user data if the params can not be read
+     */
+    public function test__fcpoUpdateUser_ParamsNotReadable()
+    {
+        $oMockUser = $this->getMock('oxUser', array('save'));
+        $oMockUser->expects($this->never())->method('save');
+        $oMockUser->oxuser__oxfon = new oxField('0123 456');
+
+        $oTestObject = $this->_getUpdateUserTestObject($oMockUser);
+        $oTestObject->_fcpoUpdateUser('{"telephone":"0170 "123""}');
+
+        $this->assertEquals('0123 456', $oMockUser->oxuser__oxfon->value);
+    }
+
+    /**
+     * Testing _fcpoUpdateUser without basket user
+     */
+    public function test__fcpoUpdateUser_NoUser()
+    {
+        $oTestObject = $this->_getUpdateUserTestObject(null);
+
+        $this->assertNull($oTestObject->_fcpoUpdateUser(json_encode(array('telephone' => '0170 123'))));
+    }
 }

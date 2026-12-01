@@ -1,6 +1,38 @@
+==1.14.0==
+
+Changes
+
+TransactionStatus: $aWhitelistForwarded in config.ipwhitelist.php now has to contain the IP addresses of your own proxies or load balancers (REMOTE_ADDR). The sender IP is then taken from the X-Forwarded-For header and checked against $aWhitelist. If you have entered PAYONE IPs in $aWhitelistForwarded, move them to $aWhitelist and enter the IPs of your proxies instead.
+TransactionStatus forwarding: The TLS certificates of the forwarding targets are verified now.
+Apple Pay: Certificate and key filenames have to end with .pem, .crt, .cer, .key or .key.pw and are always located in var/fcpayone/cert/ in the shop root. Paths to other directories are no longer accepted. If such a path is configured, Apple Pay is not available until the filename of a file in this directory is entered.
+SEPA mandate download: Guests can download the mandate of their order within the session of the order.
+File storage: Apple Pay certificates and keys, SEPA mandates and the lock file of the status forwarding are stored in var/fcpayone/ in the shop root (outside of the source directory). Existing files are moved there from the module directory on first access. The web server needs write access to var/.
+TransactionStatus forwarding: statusforward.php accepts web requests only from the shop itself (status.php and the transaction log in admin). Use the command line (php statusforward.php) for cron jobs.
+PayPal Express: If a guest account with the email of the PayPal account exists, a new guest account is created like in the regular guest checkout.
+Redirect payments: The success URL contains a one-time token, the delivery address check uses the value stored in the session.
+API log: The access key, bank and card data are shortened before they are logged.
+Removed the unused file fcCheckChecksum.php and the checksum section of the configuration export.
+Removed the unused file version.php, the module version is shown in the admin area.
+BNPL: The device token for Payla contains a random ID which is created once per session.
+File storage: If var/fcpayone/secret cannot be created, the module stops with an error message which names the directory.
+PayPal Express: Only delivery addresses of the logged-in customer are used when an existing address matching the PayPal shipping address is searched.
+
+Bug Fixes
+
+Secure payments: PAYONE Secure Invoice and the BNPL payments (secure invoice, installment, direct debit) are only offered if their PAYONE portal ID and key are configured. Before, the payment page sent requests with an empty portal ID.
+Requests: The module version (solution_version) is sent with every request, not only with the first one of a page call.
+Amazon Pay: The Amazon Pay buttons are only shown if the Amazon seller ID and client ID have been fetched from PAYONE in the configuration.
+Amazon Pay: The order is submitted only after the order has been confirmed at Amazon. Before, the first order attempt failed because the authorization was sent without a reference.
+Amazon Pay: With "presave order" active, the return from Amazon no longer ends with the message about a manipulated checkout.
+Redirect payments: Back/forward browser navigation during payment redirects leads back to the order review page, the presaved order is cancelled.
+
+Maintenance
+
+Tested with OXID eShop 6.5.5
+
 ==1.13.2==
 
-New Features 
+New Features
 
 Fraud Protection: Integrated fraud prevention mechanisms for Unzer payment methods.
 Compatibility: Added support for PHP 8.1 and OXID 6.5.

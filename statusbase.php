@@ -31,6 +31,13 @@ class fcPayOneTransactionStatusBase extends oxBase {
     protected $_oUtilsObject = null;
 
     /**
+     * Ids of the shops the posted key belongs to
+     *
+     * @var array
+     */
+    protected $_aKeyShopIds = array();
+
+    /**
      * Returns instance of oxUtilsObject
      *
      * @param void
@@ -126,6 +133,16 @@ class fcPayOneTransactionStatusBase extends oxBase {
     }
 
     /**
+     * Returns the key of the request, it is only accepted as POST parameter
+     *
+     * @return string
+     */
+    protected function _getPostedKey()
+    {
+        return (string) filter_input(INPUT_POST, 'key');
+    }
+
+    /**
      * Check if key is available and valid. Throw exception if not
      *
      * @param void
@@ -138,26 +155,22 @@ class fcPayOneTransactionStatusBase extends oxBase {
             return;
         }
 
-        $sKey = $this->fcGetPostParam('key');
+        $sKey = $this->_getPostedKey();
         if (!$sKey) {
             throw new Exception('Key missing!');
         }
 
-        $aKeys = array_merge(
-            array_values($this->_getConfigParams('sFCPOPortalKey')),
-            array_values($this->_getConfigParams('sFCPOSecinvoicePortalKey')),
-            array_values($this->_getConfigParams('sFCPOPLPortalKey'))
-        );
-        $blValid = false;
-        foreach ($aKeys as $i => $sConfigKey) {
-            if(md5($sConfigKey) != $sKey) {
-                continue;
+        // remember the shops the key belongs to, status messages may only change orders of these shops
+        $this->_aKeyShopIds = array();
+        foreach (array('sFCPOPortalKey', 'sFCPOSecinvoicePortalKey', 'sFCPOPLPortalKey') as $sParam) {
+            foreach ($this->_getConfigParams($sParam) as $sShopId => $sConfigKey) {
+                if (hash_equals(md5((string) $sConfigKey), $sKey)) {
+                    $this->_aKeyShopIds[] = (string) $sShopId;
+                }
             }
-            $blValid = true;
-            break;
         }
 
-        if(!$blValid) {
+        if (empty($this->_aKeyShopIds)) {
             throw new Exception('Invalid key!');
         }
     }

@@ -112,6 +112,38 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneBasketView extends Ox
     }
 
     /**
+     * Testing fcpoGetBasketErrorMessage returns the request value without further decoding
+     */
+    public function test_fcpoGetBasketErrorMessage_NoFurtherDecoding() {
+        $oTestObject = oxNew('fcPayOneBasketView');
+
+        $oMockLang = $this->getMock('oxLang', array('translateString'));
+        $oMockLang
+            ->expects($this->any())
+            ->method('translateString')
+            ->will($this->returnArgument(0));
+
+        $oHelper = $this->getMock('fcpohelper',
+            array(
+                'fcpoGetRequestParameter',
+                'fcpoDeleteSessionVariable',
+                'fcpoGetLang'
+            )
+        );
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValue('some%20Message%21'));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetLang')
+            ->will($this->returnValue($oMockLang));
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->assertEquals('some%20Message%21', $oTestObject->fcpoGetBasketErrorMessage());
+    }
+
+    /**
      * Testing _fcpoCheckForAmazonLogoff for coverage
      *
      * @param void
@@ -131,6 +163,59 @@ class Unit_fcPayOne_Extend_Application_Controllers_fcPayOneBasketView extends Ox
         $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
 
         $this->assertNull($oTestObject->_fcpoCheckForAmazonLogoff());
+    }
+
+    /**
+     * Data provider for test__fcpoCheckForAmazonLogoff
+     *
+     * @return array
+     */
+    public function provideAmazonLogoffRequests()
+    {
+        return array(
+            'link with token' => array('someAccessToken', true, null, true),
+            'error return of PAYONE' => array('someAccessToken', false, 'error', true),
+            'link without token' => array('someAccessToken', false, null, false),
+            'no Amazon Pay session' => array(null, true, null, false),
+        );
+    }
+
+    /**
+     * Testing _fcpoCheckForAmazonLogoff only logs off within an Amazon Pay session
+     * from the logoff links or the error return
+     *
+     * @dataProvider provideAmazonLogoffRequests
+     * @param string|null $sAccessToken
+     * @param bool $blSessionTokenValid
+     * @param string|null $sType
+     * @param bool $blLogoff
+     */
+    public function test__fcpoCheckForAmazonLogoff($sAccessToken, $blSessionTokenValid, $sType, $blLogoff)
+    {
+        $oTestObject = oxNew('fcPayOneBasketView');
+
+        $oMockSession = $this->getMock('oxSession', array('checkSessionChallenge'));
+        $oMockSession->expects($this->any())->method('checkSessionChallenge')->will($this->returnValue($blSessionTokenValid));
+
+        $oHelper = $this->getMockBuilder('fcpohelper')->disableOriginalConstructor()->getMock();
+        $oHelper->expects($this->any())->method('fcpoGetSession')->will($this->returnValue($oMockSession));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetRequestParameter')
+            ->will($this->returnValueMap(array(
+                array('fcpoamzaction', 'logoff'),
+                array('type', $sType),
+            )));
+        $oHelper
+            ->expects($this->any())
+            ->method('fcpoGetSessionVariable')
+            ->will($this->returnValueMap(array(array('sAmazonLoginAccessToken', $sAccessToken))));
+        $oHelper
+            ->expects($blLogoff ? $this->atLeastOnce() : $this->never())
+            ->method('fcpoDeleteSessionVariable');
+        $this->invokeSetAttribute($oTestObject, '_oFcpoHelper', $oHelper);
+
+        $this->invokeMethod($oTestObject, '_fcpoCheckForAmazonLogoff');
     }
 
     /**

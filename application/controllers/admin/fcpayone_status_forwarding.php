@@ -29,6 +29,13 @@ class fcpayone_status_forwarding extends fcpayone_admindetails
      * @var string
      */
     protected $_sThisTemplate = 'fcpayone_status_forwarding.tpl';
+
+    /**
+     * Show the new release notice on this configuration page
+     *
+     * @var bool
+     */
+    protected $_blFcpoShowReleaseNotice = true;
     
     
     /**

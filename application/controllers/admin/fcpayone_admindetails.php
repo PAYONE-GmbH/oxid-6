@@ -79,6 +79,13 @@ class fcpayone_admindetails extends oxAdminDetails
     protected $_oFcpoRatePay = null;
 
     /**
+     * Show the "new PAYONE release available" notice on this page
+     *
+     * @var bool
+     */
+    protected $_blFcpoShowReleaseNotice = false;
+
+    /**
      * fcpoerrormapping instance
      *
      * @var null|object
@@ -101,6 +108,21 @@ class fcpayone_admindetails extends oxAdminDetails
         $this->_oFcpoErrorMapping = oxNew('fcpoerrormapping');
         $this->_oFcpoForwarding = oxNew('fcpoforwarding');
         $this->_oFcpoRatePay = oxNew('fcporatepay');
+    }
+
+    /**
+     * Adds the new release notice on PAYONE configuration pages
+     *
+     * @return string
+     */
+    public function render()
+    {
+        $sReturn = parent::render();
+        if ($this->_blFcpoShowReleaseNotice) {
+            oxNew('fcporeleasechecker')->fcpoAddReleaseNotice();
+        }
+
+        return $sReturn;
     }
     
     /**

@@ -29,6 +29,13 @@ class fcpayone_error_mapping extends fcpayone_admindetails
     protected $_sThisTemplate = 'fcpayone_error_mapping.tpl';
 
     /**
+     * Show the new release notice on this configuration page
+     *
+     * @var bool
+     */
+    protected $_blFcpoShowReleaseNotice = true;
+
+    /**
      * Returns list of former configured errors
      * 
      * @param  void

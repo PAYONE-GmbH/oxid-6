@@ -37,6 +37,13 @@ class fcpayone_main extends fcpayone_admindetails
     protected $_sThisTemplate = 'fcpayone_main.tpl';
 
     /**
+     * Show the new release notice on this configuration page
+     *
+     * @var bool
+     */
+    protected $_blFcpoShowReleaseNotice = true;
+
+    /**
      * List of boolean config values
      *
      * @var array

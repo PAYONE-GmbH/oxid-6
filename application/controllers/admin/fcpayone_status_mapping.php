@@ -29,6 +29,13 @@ class fcpayone_status_mapping extends fcpayone_admindetails
     protected $_sThisTemplate = 'fcpayone_status_mapping.tpl';
 
     /**
+     * Show the new release notice on this configuration page
+     *
+     * @var bool
+     */
+    protected $_blFcpoShowReleaseNotice = true;
+
+    /**
      * Returns list of former configured mappings
      * 
      * @param  void

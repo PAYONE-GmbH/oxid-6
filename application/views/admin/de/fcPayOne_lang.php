@@ -143,6 +143,7 @@ $aLang = array(
     'FCPO_HELP_SEND_ARTICLELIST'                => 'Bei Aktivierung wird in den vorgesehenen Anfragen an das PAYONE System der Warenkorb incl. der Artikeleinzelpreise mit versendet.<br>Diese Option muss aktiviert sein wenn sie das PAYONE Invoicing beauftragt haben.',
     'FCPO_STATUS_WITH_USER_CORRECTION'          => 'User wird wieder zum Benutzerformular geschickt wenn:',
     'FCPO_MODULE_VERSION'                       => 'Version Modul',
+    'FCPO_NEW_RELEASE_AVAILABLE'                => 'Eine neue PAYONE-Modulversion ist verfügbar: %1$s (installiert: %2$s). <a href="%3$s" target="_blank">Zum Release</a>',
     'FCPO_HELP_ASSIGNCOUNTRIES'                 => 'Wenn keine Länder zugewiesen sind, gilt die Zahlungsart für alle Länder.<br><br>Wenn Länder zugewiesen sind gelten die Zahlungsarten nur für die zugewiesenen Länder.<br><br>geprüft werden Rechnungsland und Lieferland.',
     'FCPO_HELP_ASSIGNCOUNTRIES_2'               => 'Wenn keine Länder zugewiesen sind, gilt die Zahlungsart für alle Länder.<br><br>Wenn Länder zugewiesen sind gelten die Zahlungsarten nur für die zugewiesenen Länder.<br><br>geprüft werden Rechnungsland und Lieferland.',
     'fcpo_receivable_appointed1'                => 'Reservierung',

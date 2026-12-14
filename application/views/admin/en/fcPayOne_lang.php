@@ -143,6 +143,7 @@ $aLang = array(
     'FCPO_HELP_SEND_ARTICLELIST'                => 'When activated the proposed requests will be sent to the system of PAYONE including the individual prices of items shipped. <br> This option must be checked if they have activated the PAYONE invoicing.',
     'FCPO_STATUS_WITH_USER_CORRECTION'          => 'User will be sent back to user form, if:',
     'FCPO_MODULE_VERSION'                       => 'Module Version',
+    'FCPO_NEW_RELEASE_AVAILABLE'                => 'A new PAYONE module release is available: %1$s (installed: %2$s). <a href="%3$s" target="_blank">View release</a>',
     'FCPO_HELP_ASSIGNCOUNTRIES'                 => 'If no countries are assigned, the payment applies to all countries. <br> If countries are assigned, the payment applies only to these countries. <br> Billing country and destination country weill be tested.',
     'fcpo_receivable_appointed1'                => 'Reservation',
     'fcpo_receivable_appointed2'                => 'Demand (Authorazation)',

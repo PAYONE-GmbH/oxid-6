@@ -41,6 +41,8 @@ $aModule = array(
     'extend'        => array(
         // controllers admin
         'payment_main'                      => 'fc/fcpayone/extend/application/controllers/admin/fcPayOnePaymentMain',
+        'module_main'                       => 'fc/fcpayone/extend/application/controllers/admin/fcPayOneModuleMain',
+        'module_list'                       => 'fc/fcpayone/extend/application/controllers/admin/fcPayOneModuleList',
         // controllers
         'basket'                            => 'fc/fcpayone/extend/application/controllers/fcPayOneBasketView',
         'user'                              => 'fc/fcpayone/extend/application/controllers/fcPayOneUserView',
@@ -96,6 +98,7 @@ $aModule = array(
         'fcpohelper'                        => 'fc/fcpayone/lib/fcpohelper.php',
         'fcporequest'                       => 'fc/fcpayone/lib/fcporequest.php',
         'fcpoparamsparser'                  => 'fc/fcpayone/lib/fcpoparamsparser.php',
+        'fcporeleasechecker'                => 'fc/fcpayone/lib/fcporeleasechecker.php',
         // core
         'fcpayone_events'                   => 'fc/fcpayone/core/fcpayone_events.php',
         // helpers

@@ -1,8 +1,13 @@
-==unreleased==
+==1.15.0==
 
 New Features
 
 Admin: A notice is shown under Extensions -> Modules and on the PAYONE configuration pages when a newer release of the module is tagged on GitHub (PAYONE-GmbH/oxid-6). The check is cached for 24 hours and is skipped silently if the shop has no internet access.
+
+Maintenance
+
+Deactivate and activate the module once after the update, so the new extensions of the module list and module overview are registered.
+Tested with OXID eShop 6.5.5
 
 ==1.14.0==
 
